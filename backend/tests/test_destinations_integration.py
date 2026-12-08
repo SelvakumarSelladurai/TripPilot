@@ -1,41 +1,23 @@
-"""Exercise the real startup and destination APIs in a disposable PostgreSQL schema."""
+"""Exercise the real startup and catalog-backed APIs in a disposable PostgreSQL schema."""
 
-from collections.abc import Iterator
+import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from psycopg import OperationalError, errors, sql
+from psycopg import OperationalError, errors
+from pydantic import SecretStr
 
 from app.core.config import Settings
 from app.db import migrate, seed
 from app.db.database import Database
 from app.main import create_app
+from app.services import buddy
+from app.services.buddy_gemini import GeminiAnswer
 from tests.test_destinations import EXPECTED_SLUGS
 
 pytestmark = pytest.mark.integration
-
-
-@pytest.fixture(scope="module")
-def catalog_settings(database: Database) -> Iterator[Settings]:
-    schema = f"test_destinations_{uuid4().hex}"
-    with database.connection() as conn:
-        conn.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
-    try:
-        with pytest.MonkeyPatch.context() as patch:
-            patch.setenv("PGOPTIONS", f"-c search_path={schema}")
-            yield Settings(environment="test", db_connect_timeout_seconds=2)
-    finally:
-        with database.connection() as conn:
-            conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
-
-
-@pytest.fixture(scope="module")
-def catalog_client(catalog_settings: Settings) -> Iterator[TestClient]:
-    with TestClient(create_app(catalog_settings)) as client:
-        yield client
 
 
 def test_all_destinations_list_and_detail(catalog_client: TestClient) -> None:
@@ -103,8 +85,11 @@ def test_concurrent_and_repeated_startups_keep_exact_catalog(
 
     with catalog_client.app.state.db.connection() as conn:
         assert conn.execute("SELECT count(*) FROM destinations").fetchone() == (15,)
-        assert conn.execute("SELECT version FROM schema_migrations").fetchall() == [
-            ("0001_destinations.sql",)
+        assert conn.execute(
+            "SELECT version FROM schema_migrations ORDER BY version"
+        ).fetchall() == [
+            ("0001_destinations.sql",),
+            ("0002_accounts.sql",),
         ]
 
 
@@ -126,9 +111,10 @@ def test_failed_seed_rolls_back_all_changes(
 def test_applies_pending_migrations_once_and_rejects_edited_files(
     catalog_client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    original = migrate.MIGRATIONS_DIR / "0001_destinations.sql"
-    (tmp_path / original.name).write_bytes(original.read_bytes())
-    new_migration = tmp_path / "0002_example.sql"
+    originals = list(migrate.MIGRATIONS_DIR.glob("*.sql"))
+    for original in originals:
+        (tmp_path / original.name).write_bytes(original.read_bytes())
+    new_migration = tmp_path / "0003_example.sql"
     new_migration.write_text("CREATE TABLE example (id integer PRIMARY KEY);", encoding="utf-8")
     monkeypatch.setattr(migrate, "MIGRATIONS_DIR", tmp_path)
 
@@ -136,7 +122,9 @@ def test_applies_pending_migrations_once_and_rejects_edited_files(
         migrate.apply_migrations(conn)
         migrate.apply_migrations(conn)
         assert conn.execute("SELECT count(*) FROM example").fetchone() == (0,)
-        assert conn.execute("SELECT count(*) FROM schema_migrations").fetchone() == (2,)
+        assert conn.execute("SELECT count(*) FROM schema_migrations").fetchone() == (
+            len(originals) + 1,
+        )
 
         new_migration.write_text("SELECT 1;", encoding="utf-8")
         with pytest.raises(RuntimeError, match="migration history"):
@@ -245,3 +233,33 @@ def test_buddy_reads_guide_from_postgresql(catalog_client: TestClient) -> None:
             ],
         }
     ]
+
+
+def test_buddy_retrieves_postgresql_sections_before_synthesis(
+    catalog_client: TestClient, catalog_settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    detail = catalog_client.get("/api/destinations/tiruchirappalli").json()
+    monkeypatch.setattr(catalog_settings, "buddy_gemini_enabled", True)
+    monkeypatch.setattr(catalog_settings, "gemini_api_key", SecretStr("mock-key"))
+
+    async def synthesize(**kwargs) -> GeminiAnswer:
+        assert json.loads(kwargs["context_json"]) == [
+            {
+                "id": 1,
+                "slug": detail["slug"],
+                "name_en": detail["name_en"],
+                "name_ta": detail["name_ta"],
+                "title": "Local food",
+                "items": detail["highlights"]["local_food"][:3],
+            }
+        ]
+        return GeminiAnswer(status="answered", message="Try temple prasadam.", source_ids=[1])
+
+    monkeypatch.setattr(buddy, "synthesize", synthesize)
+    response = catalog_client.post(
+        "/api/buddy/chat",
+        json={"message": "What about food?", "previous_destination_slug": detail["slug"]},
+    )
+    assert response.status_code == 200
+    assert response.json()["message"] == "Try temple prasadam."
+    assert response.json()["guides"][0]["slug"] == detail["slug"]
