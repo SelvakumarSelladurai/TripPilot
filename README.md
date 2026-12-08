@@ -77,6 +77,10 @@ returns HTTP 422. A database connection failure returns HTTP 503.
 
 ## AI Travel Buddy
 
+Open **Travel Buddy** in the bottom corner to ask a question from any page. Closing the panel
+keeps the conversation available as you browse. The full-page chat is also available at `/buddy`.
+In either composer, press Enter to send or Shift+Enter to add a line break.
+
 `POST /api/buddy/chat` accepts a JSON body with a `message` of up to 500 characters.
 For example, `{"message":"What should I do in Trichy?"}` returns a short answer and guide
 references keyed by canonical destination slug. The `/buddy` page links those references to
@@ -89,6 +93,10 @@ The response includes `message` and `guides`. Each guide has a canonical `slug`,
 Buddy reads the 15-destination catalog from PostgreSQL, matches English and Tamil names and aliases,
 then selects sections by topic. A short topic-only follow-up can reuse the previous destination.
 For a comparison, Buddy gives each matched destination a turn when filling the model context.
+
+Buddy also responds to greetings, common small talk, and general itinerary planning questions.
+A social reply has an empty `guides` array and can include `preserve_destination_context: true`
+so the chat can keep the previous destination for the next travel question.
 
 With Gemini enabled, the backend sends the current question and bounded guide excerpts to the Gemini
 Developer API using the Google Gen AI SDK. It validates the structured JSON and the model’s section
@@ -109,9 +117,12 @@ only to the backend. TripPilot logs fallback reasons without the key, question, 
 
 ## Accounts
 
-Open `/login` to sign in or follow **Create an account**. The `/account` page links to
-`/sign-out`, where you can confirm or cancel signing out. Usernames are case-insensitive and
-use 3–32 ASCII letters, digits, or underscores. New passwords require at least 15 characters.
+Open `/login` to sign in or follow **Create an account**. When signed in, use **Sign out** next
+to **AI Travel Buddy** or on the account page to open the sign-out confirmation.
+Usernames are case-insensitive and use 3–32 ASCII letters, digits, or underscores. New
+passwords require at least 15 characters.
+The homepage sends signed-out visitors to `/login`. Use **Continue as a guest** to open the
+public destination catalog. Sign-in, registration, and sign-out use a standalone layout.
 
 | Endpoint | Behavior |
 | --- | --- |

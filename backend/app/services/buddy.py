@@ -28,9 +28,57 @@ CATALOG_GAP = (
     "local food, heritage, shopping, festivals, experiences, visiting seasons, and tips."
 )
 
+GREETING = r"(?:h+i+|hello|hey|good (?:morning|afternoon|evening))"
+SOCIAL_REPLIES = (
+    (
+        r"வணக்கம்",
+        "வணக்கம்! நான் TripPilot பயணத் தோழன். தமிழ்நாட்டில் எதைப் பற்றி பேசலாம்?",
+    ),
+    (
+        rf"(?:{GREETING} )?(?:how are you(?: doing)?|how are things|whats up|hows it going)",
+        "I’m doing well and ready to chat! How are you doing?",
+    ),
+    (
+        r"(?:im |i am )?(?:good|great|fine|doing well)(?: thanks)?",
+        "Glad to hear it! What’s on your mind?",
+    ),
+    (
+        r"(?:lets chat|can we (?:talk|chat)|i (?:just )?want to (?:talk|chat))",
+        "Of course. How’s your day going?",
+    ),
+    (
+        rf"(?:{GREETING} )?(?:who are you|whats your name|what can you (?:do|help me with))",
+        "I’m TripPilot’s Travel Buddy. We can chat or talk through travel ideas, food, places "
+        "to visit, and when to go in Tamil Nadu.",
+    ),
+    (
+        rf"(?:{GREETING} )?(?:tell me a joke|make me laugh)",
+        "Why did the traveler bring a pencil? In case they needed to draw a map.",
+    ),
+    (r"(?:thanks|thank you|thx)(?: so much| very much)?(?: buddy)?", "You’re welcome!"),
+    (r"(?:bye|goodbye|see you|talk to you later)(?: buddy)?", "See you later. Happy travels!"),
+    (
+        rf"{GREETING}(?: there| buddy| travel buddy)?",
+        "Hi! I’m TripPilot’s Travel Buddy. How’s your day going?",
+    ),
+)
+
+GENERAL_TRIP_QUESTION = re.compile(
+    r"(?:(?:can you )?help me plan (?:a|my) (?:trip|vacation)|"
+    r"i (?:need|want) (?:some )?(?:travel ideas|trip ideas)|"
+    r"where should i (?:go|travel|visit)|where can i go|"
+    r"what are (?:some |the best )?places to visit)"
+    r"(?: (?:in|to|around) tamil nadu)?"
+)
+
 
 def _normalize(text: str) -> str:
     return " ".join(unicodedata.normalize("NFC", text).casefold().split())
+
+
+def _conversational_text(text: str) -> str:
+    text = re.sub(r"[’']", "", _normalize(text))
+    return " ".join(re.sub(r"[^\w\s\u0b80-\u0bff]", " ", text).split())
 
 
 def _phrases(phrases: Iterable[str]) -> re.Pattern[str]:
@@ -166,6 +214,12 @@ def _retrieve_guides(request: BuddyRequest, catalog: list[DestinationResponse]) 
             places = [place for place in catalog if place.slug == request.previous_destination_slug]
 
     if not places:
+        if GENERAL_TRIP_QUESTION.fullmatch(_conversational_text(topic_text)):
+            return BuddyResponse(
+                message="Let’s find a trip that suits you. How much time do you have, and are "
+                "you more interested in hill stations, the coast, temples, or local food?",
+                guides=[],
+            )
         return BuddyResponse(
             message="Which destination are you planning to visit? Try asking about a place in "
             "the TripPilot catalog, like “What should I do in Trichy?”",
@@ -246,6 +300,11 @@ def _gemini_context(
 
 
 async def answer_question(db: Database, request: BuddyRequest, settings: Settings) -> BuddyResponse:
+    conversational_text = _conversational_text(request.message)
+    for pattern, reply in SOCIAL_REPLIES:
+        if re.fullmatch(pattern, conversational_text):
+            return BuddyResponse(message=reply, guides=[], preserve_destination_context=True)
+
     catalog = await run_in_threadpool(list_destinations, db)
     fallback = _retrieve_guides(request, catalog)
     api_key = settings.gemini_api_key.get_secret_value().strip()

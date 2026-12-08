@@ -10,7 +10,8 @@ router = APIRouter(prefix="/buddy", tags=["travel buddy"])
 
 @router.post(
     "/chat",
-    summary="Answer a question using the destination catalog",
+    summary="Chat with Travel Buddy or ask about the destination catalog",
+    response_model_exclude_defaults=True,
     responses={503: {"model": DestinationError, "description": "Destination catalog unavailable"}},
 )
 async def chat(request: BuddyRequest, db: DatabaseDep, settings: SettingsDep) -> BuddyResponse:

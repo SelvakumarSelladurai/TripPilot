@@ -5,6 +5,7 @@ export interface BuddyRequest {
 
 export interface BuddyResponse {
   message: string
+  preserve_destination_context?: boolean
   guides: {
     slug: string
     name: string
