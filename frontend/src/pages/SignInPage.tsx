@@ -1,3 +1,4 @@
+import { ArrowRight, Eye, EyeOff } from 'lucide-react'
 import { useState, type SubmitEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 
@@ -54,33 +55,39 @@ export function SignInPage({ creating = false }: { creating?: boolean }) {
   }
 
   return (
-    <AuthLayout>
+    <AuthLayout animatedShowcase={!creating}>
       <h1 id="auth-title">{title}</h1>
       <form className="account-form" method="post" onSubmit={submit}>
-        <label htmlFor="account-username">Username</label>
-        <input id="account-username" name="username" autoComplete="username" required
-          minLength={3} maxLength={32} pattern="[A-Za-z0-9_]{3,32}"
-          autoCapitalize="none" spellCheck={false} aria-describedby={creating ? 'username-hint' : undefined} />
-        {creating && <small id="username-hint">3 to 32 letters, digits, or underscores.</small>}
-        <label htmlFor="account-password">Password</label>
-        <div className="auth-password-field">
-          <input id="account-password" name="password" type={showPassword ? 'text' : 'password'} required
-            autoComplete={creating ? 'new-password' : 'current-password'}
-            minLength={creating ? 15 : undefined} maxLength={128}
-            aria-describedby={creating ? 'password-hint' : undefined} />
-          <button type="button" aria-controls="account-password"
-            onClick={() => setShowPassword(!showPassword)}>
-            {showPassword ? 'Hide password' : 'Show password'}
-          </button>
+        <div className="auth-field">
+          <label htmlFor="account-username">Username</label>
+          <input id="account-username" name="username" autoComplete="username" required
+            minLength={3} maxLength={32} pattern="[A-Za-z0-9_]{3,32}"
+            autoCapitalize="none" spellCheck={false} aria-describedby={creating ? 'username-hint' : undefined} />
+          {creating && <small id="username-hint">3 to 32 letters, digits, or underscores.</small>}
         </div>
-        {creating && <small id="password-hint">Use at least 15 characters.</small>}
+        <div className="auth-field">
+          <label htmlFor="account-password">Password</label>
+          <div className="auth-password-field">
+            <input id="account-password" name="password" type={showPassword ? 'text' : 'password'} required
+              autoComplete={creating ? 'new-password' : 'current-password'}
+              minLength={creating ? 15 : undefined} maxLength={128}
+              aria-describedby={creating ? 'password-hint' : undefined} />
+            <button type="button" aria-controls="account-password"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              onClick={() => setShowPassword(!showPassword)}>
+              {showPassword ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
+            </button>
+          </div>
+          {creating && <small id="password-hint">Use at least 15 characters.</small>}
+        </div>
         {error && <p className="auth-error" role="alert">{error}</p>}
         <button type="submit" className="button button--forest" disabled={pending}>
           {pending ? (creating ? 'Creating account…' : 'Signing in…') : title}
+          <ArrowRight size={17} aria-hidden="true" />
         </button>
       </form>
-      <div className="auth-actions">
-        <Link className="text-link" to={creating ? '/login' : '/register'}>
+      <div className="auth-secondary">
+        <Link className="button button--nav" to={creating ? '/login' : '/register'}>
           {creating ? 'Already have an account? Sign in' : 'Create an account'}
         </Link>
         {!creating && <Link className="text-link" to="/destinations">Continue as a guest</Link>}
