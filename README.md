@@ -4,6 +4,9 @@ TripPilot helps visitors explore Tamil Nadu. It provides 15 searchable destinati
 English and Tamil place names, photography, and a catalog-backed Travel Buddy with optional
 Gemini synthesis.
 
+Travelers can create a username-based account. Destination guides and Travel Buddy also work
+without an account.
+
 | Layer          | Stack                                                                   |
 | -------------- | ----------------------------------------------------------------------- |
 | Frontend       | React 19, TypeScript, Vite, Redux Toolkit, React Router, Tailwind CSS 4 |
@@ -103,6 +106,28 @@ To enable Gemini, set `BUDDY_GEMINI_ENABLED=true` and add `GEMINI_API_KEY` to th
 `docker compose up -d backend` to apply environment changes to an existing build. The key is passed
 only to the backend. TripPilot logs fallback reasons without the key, question, or provider output.
 [Google Gen AI SDK structured JSON](https://googleapis.github.io/python-genai/#json-response-schema)
+
+## Accounts
+
+Open `/login` to sign in or follow **Create an account**. The `/account` page links to
+`/sign-out`, where you can confirm or cancel signing out. Usernames are case-insensitive and
+use 3–32 ASCII letters, digits, or underscores. New passwords require at least 15 characters.
+
+| Endpoint | Behavior |
+| --- | --- |
+| `POST /api/auth/register` | Create an account from `username` and `password` |
+| `POST /api/auth/login` | Verify credentials and set a session cookie |
+| `GET /api/auth/me` | Return the signed-in username or HTTP 401 |
+| `POST /api/auth/logout` | Revoke the session and clear the cookie |
+
+Account POST requests from the SPA include `X-TripPilot-Auth: 1`. Browsers require a successful
+CORS preflight for cross-origin requests with that header. The session cookie is HTTP-only,
+SameSite Strict, and scoped to `/api`. PostgreSQL stores Argon2id password hashes and SHA-256
+digests of opaque session tokens. Signing in again rotates the browser’s session. Signing out
+revokes the session on the server. Nginx rate-limits sign-in and registration by client IP.
+
+The default HTTP Compose setup is for local development. Use HTTPS for staging and production,
+where secure cookies are enforced. Account recovery and persistent Buddy history are future work.
 
 ## Database migrations and catalog
 
@@ -228,6 +253,8 @@ backend loads them through `app/core/config.py` (`Settings`). Secrets never go i
 | `BUDDY_GEMINI_TIMEOUT_SECONDS`                 | `8`            | Request deadline, up to 30 seconds |
 | `BUDDY_GEMINI_MAX_CONTEXT_SECTIONS`            | `12`           | Maximum catalog excerpts per request |
 | `BUDDY_GEMINI_MAX_CONTEXT_CHARS`               | `6000`         | Maximum characters of serialized catalog excerpts |
+| `AUTH_SESSION_SECONDS`                        | `604800`       | Session lifetime in seconds, one week by default |
+| `AUTH_COOKIE_SECURE`                          | `false`        | Require HTTPS for the session cookie, always enabled in staging and production |
 
 ## Project structure
 
@@ -272,4 +299,4 @@ trippilot/
 - **Phase 4** — destination discovery site and design system ✅
 - **Phase 5** — catalog-backed AI Travel Buddy ✅
 - **Phase 6** — Gemini and retrieval-augmented generation over destination content ✅
-- Authentication
+- **Phase 7** — username accounts and cookie-backed sessions ✅

@@ -1,14 +1,12 @@
 """Exercise the real startup and catalog-backed APIs in a disposable PostgreSQL schema."""
 
 import json
-from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from psycopg import OperationalError, errors, sql
+from psycopg import OperationalError, errors
 from pydantic import SecretStr
 
 from app.core.config import Settings
@@ -20,28 +18,6 @@ from app.services.buddy_gemini import GeminiAnswer
 from tests.test_destinations import EXPECTED_SLUGS
 
 pytestmark = pytest.mark.integration
-
-
-@pytest.fixture(scope="module")
-def catalog_settings(database: Database) -> Iterator[Settings]:
-    schema = f"test_destinations_{uuid4().hex}"
-    with database.connection() as conn:
-        conn.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
-    try:
-        with pytest.MonkeyPatch.context() as patch:
-            patch.setenv("PGOPTIONS", f"-c search_path={schema}")
-            yield Settings(
-                environment="test", db_connect_timeout_seconds=2, buddy_gemini_enabled=False
-            )
-    finally:
-        with database.connection() as conn:
-            conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
-
-
-@pytest.fixture(scope="module")
-def catalog_client(catalog_settings: Settings) -> Iterator[TestClient]:
-    with TestClient(create_app(catalog_settings)) as client:
-        yield client
 
 
 def test_all_destinations_list_and_detail(catalog_client: TestClient) -> None:
@@ -109,8 +85,11 @@ def test_concurrent_and_repeated_startups_keep_exact_catalog(
 
     with catalog_client.app.state.db.connection() as conn:
         assert conn.execute("SELECT count(*) FROM destinations").fetchone() == (15,)
-        assert conn.execute("SELECT version FROM schema_migrations").fetchall() == [
-            ("0001_destinations.sql",)
+        assert conn.execute(
+            "SELECT version FROM schema_migrations ORDER BY version"
+        ).fetchall() == [
+            ("0001_destinations.sql",),
+            ("0002_accounts.sql",),
         ]
 
 
@@ -132,9 +111,10 @@ def test_failed_seed_rolls_back_all_changes(
 def test_applies_pending_migrations_once_and_rejects_edited_files(
     catalog_client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    original = migrate.MIGRATIONS_DIR / "0001_destinations.sql"
-    (tmp_path / original.name).write_bytes(original.read_bytes())
-    new_migration = tmp_path / "0002_example.sql"
+    originals = list(migrate.MIGRATIONS_DIR.glob("*.sql"))
+    for original in originals:
+        (tmp_path / original.name).write_bytes(original.read_bytes())
+    new_migration = tmp_path / "0003_example.sql"
     new_migration.write_text("CREATE TABLE example (id integer PRIMARY KEY);", encoding="utf-8")
     monkeypatch.setattr(migrate, "MIGRATIONS_DIR", tmp_path)
 
@@ -142,7 +122,9 @@ def test_applies_pending_migrations_once_and_rejects_edited_files(
         migrate.apply_migrations(conn)
         migrate.apply_migrations(conn)
         assert conn.execute("SELECT count(*) FROM example").fetchone() == (0,)
-        assert conn.execute("SELECT count(*) FROM schema_migrations").fetchone() == (2,)
+        assert conn.execute("SELECT count(*) FROM schema_migrations").fetchone() == (
+            len(originals) + 1,
+        )
 
         new_migration.write_text("SELECT 1;", encoding="utf-8")
         with pytest.raises(RuntimeError, match="migration history"):

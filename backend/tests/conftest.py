@@ -1,7 +1,9 @@
 from collections.abc import Iterator
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from psycopg import sql
 
 from app.core.config import Settings
 from app.db.database import Database
@@ -44,6 +46,28 @@ def database() -> Iterator[Database]:
         yield db
     finally:
         db.close()
+
+
+@pytest.fixture(scope="module")
+def catalog_settings(database: Database) -> Iterator[Settings]:
+    schema = f"test_trippilot_{uuid4().hex}"
+    with database.connection() as conn:
+        conn.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
+    try:
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setenv("PGOPTIONS", f"-c search_path={schema}")
+            yield Settings(
+                environment="test", db_connect_timeout_seconds=2, buddy_gemini_enabled=False
+            )
+    finally:
+        with database.connection() as conn:
+            conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
+
+
+@pytest.fixture(scope="module")
+def catalog_client(catalog_settings: Settings) -> Iterator[TestClient]:
+    with TestClient(create_app(catalog_settings)) as client:
+        yield client
 
 
 @pytest.fixture
