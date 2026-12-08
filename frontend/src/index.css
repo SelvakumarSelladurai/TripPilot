@@ -149,6 +149,18 @@
   color: var(--color-ink);
 }
 
+.site-nav__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+
+@media (min-width: 711px) and (max-width: 800px) {
+  .site-nav__links { gap: 0.9rem; }
+  .site-nav__actions .button { padding-inline: 0.65rem; }
+}
+
 .button {
   display: inline-flex;
   min-height: 2.75rem;
@@ -561,6 +573,7 @@
     background: var(--color-paper);
   }
   .site-nav__links { display: grid; justify-items: start; gap: 0.35rem; margin: 0; }
+  .site-nav__actions { flex-wrap: wrap; }
   .site-nav .button { margin-top: 0.3rem; }
   .home-hero { min-height: 35rem; }
   .home-hero__photo::after {

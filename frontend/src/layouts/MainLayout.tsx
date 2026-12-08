@@ -1,18 +1,19 @@
-import { Menu, Sparkles, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router'
+import { LogOut, Menu, Sparkles, X } from 'lucide-react'
+import { Suspense, useEffect, useRef, useState } from 'react'
+import { Await, Link, NavLink, Outlet, ScrollRestoration, useLoaderData, useLocation } from 'react-router'
 
 import { BrandLogo } from '@/components/BrandLogo'
 import { BuddyWidget } from '@/features/buddy/BuddyWidget'
+import type { Account } from '@/types/auth'
 
 const navigation = [
   { to: '/', label: 'Home' },
   { to: '/destinations', label: 'Destinations' },
   { to: '/about', label: 'About' },
-  { to: '/account', label: 'Account' },
 ]
 
 function SiteHeader() {
+  const { account } = useLoaderData<{ account: Promise<Account | null> }>()
   const [expanded, setExpanded] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
 
@@ -42,9 +43,20 @@ function SiteHeader() {
               <NavLink key={to} to={to} end={to === '/'} onClick={() => setExpanded(false)}>{label}</NavLink>
             ))}
           </div>
-          <NavLink to="/buddy" className="button button--nav" onClick={() => setExpanded(false)}>
-            <Sparkles size={17} aria-hidden="true" /> AI Travel Buddy
-          </NavLink>
+          <div className="site-nav__actions">
+            <NavLink to="/buddy" className="button button--nav" onClick={() => setExpanded(false)}>
+              <Sparkles size={17} aria-hidden="true" /> AI Travel Buddy
+            </NavLink>
+            <Suspense fallback={null}>
+              <Await resolve={account}>
+                {(session: Account | null) => session && (
+                  <Link to="/sign-out" className="button button--nav" onClick={() => setExpanded(false)}>
+                    <LogOut size={17} aria-hidden="true" /> Sign out
+                  </Link>
+                )}
+              </Await>
+            </Suspense>
+          </div>
         </nav>
       </div>
     </header>

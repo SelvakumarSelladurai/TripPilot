@@ -1,4 +1,4 @@
-import { expect, test as base } from '@playwright/test'
+import { expect, test as base, type Page } from '@playwright/test'
 
 import type { Destination } from '../src/types/destinations'
 
@@ -11,12 +11,22 @@ const test = base.extend<Fixtures>({
     page.on('console', (message) => {
       const isDestinationHttpResponse = message.location().url.includes('/api/destinations')
         && message.text().startsWith('Failed to load resource:')
-      if (message.type() === 'error' && !isDestinationHttpResponse) errors.push(message.text())
+      const isGuestSessionResponse = message.location().url.endsWith('/api/auth/me')
+        && message.text().startsWith('Failed to load resource:') && message.text().includes('401')
+      if (message.type() === 'error' && !isDestinationHttpResponse && !isGuestSessionResponse) {
+        errors.push(message.text())
+      }
     })
     await use(errors)
     expect(errors, 'unexpected browser console errors').toEqual([])
   }, { auto: true }],
 })
+
+async function openHomeWithSession(page: Page) {
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: { username: 'traveler' } }))
+  await page.goto('/')
+  await expect(page.getByRole('searchbox', { name: 'Search destinations' })).toBeVisible()
+}
 
 test('lists the live catalog and renders all 15 guide pages after direct navigation', async ({ page, request }) => {
   const response = await request.get('/api/destinations')
@@ -47,7 +57,7 @@ test('lists the live catalog and renders all 15 guide pages after direct navigat
 })
 
 test('submits alias searches from home and catalog, then restores the URL on reload', async ({ page }) => {
-  await page.goto('/')
+  await openHomeWithSession(page)
   const search = page.getByRole('searchbox', { name: 'Search destinations' })
   for (const [query, name] of [[' KoVaI  ', 'Coimbatore'], ['Madras', 'Chennai'], ['Trichy', 'Tiruchirappalli']]) {
     await search.fill(query)
@@ -63,7 +73,7 @@ test('submits alias searches from home and catalog, then restores the URL on rel
 })
 
 test('navigates through collections, prompts, About, Buddy and custom 404 pages', async ({ page }) => {
-  await page.goto('/')
+  await openHomeWithSession(page)
   await page.getByRole('link', { name: 'Hill stations' }).click()
   await expect(page.getByRole('link', { name: 'Hill stations' })).toHaveAttribute('aria-current', 'true')
   await expect(page.locator('.card-grid').getByRole('link')).toHaveCount(3)
@@ -133,7 +143,7 @@ for (const [viewport, columns] of [
 ] as const) {
   test(`fits the ${viewport.width}px layout and supports keyboard navigation`, async ({ page }) => {
     await page.setViewportSize(viewport)
-    await page.goto('/')
+    await openHomeWithSession(page)
     await page.keyboard.press('Tab')
     const skip = page.getByRole('link', { name: 'Skip to main content' })
     await expect(skip).toBeFocused()
