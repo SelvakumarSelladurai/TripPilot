@@ -1,45 +1,83 @@
-import { SystemStatus } from '@/features/health/SystemStatus'
+import { ArrowRight, ArrowUpRight, MapPin } from 'lucide-react'
+import { Link } from 'react-router'
 
-const upcoming = [
-  { title: 'Discover destinations', text: 'Temples, hill stations, beaches and heritage towns across Tamil Nadu.' },
-  { title: 'Ask the AI companion', text: 'Plan routes, timings and local tips in a conversation.' },
-  { title: 'Travel with context', text: 'Answers grounded in curated destination knowledge.' },
-]
+import { DestinationCard } from '@/features/destinations/DestinationCard'
+import { DestinationPhoto } from '@/features/destinations/DestinationPhoto'
+import { DestinationSearch } from '@/features/destinations/DestinationSearch'
+import { DestinationEmpty, DestinationFailure, DestinationSkeleton } from '@/features/destinations/DestinationStates'
+import { collections, featuredSlugs, travelPrompts } from '@/features/destinations/collections'
+import { useGetDestinationsQuery } from '@/features/destinations/destinationsApi'
+import { destinationSearchUrl } from '@/features/destinations/search'
+import { usePageTitle } from '@/hooks/usePageTitle'
 
 export function HomePage() {
+  usePageTitle('Explore Tamil Nadu')
+  const catalog = useGetDestinationsQuery('')
+  const featured = featuredSlugs
+    .map((slug) => catalog.data?.find((destination) => destination.slug === slug))
+    .filter((destination) => destination !== undefined)
+
   return (
-    <div className="bg-linear-to-b from-brand-50 via-white to-white">
-      <section className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[1.4fr_1fr] lg:items-center lg:py-24">
-        <div>
-          <p className="text-sm font-semibold tracking-wide text-brand-700 uppercase">
-            AI Travel Companion
-          </p>
-          <h1 className="mt-3 text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
-            Explore Tamil Nadu with <span className="text-brand-700">TripPilot</span>
-          </h1>
-          <p className="mt-5 max-w-xl text-lg text-slate-600">
-            From the shores of Kanyakumari to the hills of Ooty — discover places worth the journey
-            and plan your trip with an AI guide that knows the way.
-          </p>
-          <p className="mt-6 inline-block rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white">
-            Coming soon
-          </p>
+    <>
+      <section className="home-hero" aria-labelledby="home-title">
+        <div className="home-hero__photo">
+          <DestinationPhoto slug="valparai" variant="hero" />
         </div>
-        <div className="flex justify-center lg:justify-end">
-          <SystemStatus />
+        <div className="container home-hero__content">
+          <p className="home-hero__region tamil" lang="ta">தமிழ்நாடு</p>
+          <h1 id="home-title">Find your way to<br /><em>Tamil Nadu.</em></h1>
+          <p className="home-hero__intro">From misty tea hills to temple towns and sunlit shores, find a place to go and make the trip your own.</p>
+          <DestinationSearch hero />
+        </div>
+        <div className="container home-hero__caption">
+          <span><MapPin size={15} aria-hidden="true" /> Valparai, Western Ghats</span>
         </div>
       </section>
 
-      <section aria-label="What's coming" className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
-        <ul className="grid gap-4 sm:grid-cols-3">
-          {upcoming.map((item) => (
-            <li key={item.title} className="rounded-2xl border border-slate-200 bg-white p-5">
-              <h3 className="font-semibold text-slate-900">{item.title}</h3>
-              <p className="mt-2 text-sm text-slate-600">{item.text}</p>
-            </li>
-          ))}
-        </ul>
+      <section className="container section-space" aria-labelledby="featured-title">
+        <div className="section-heading">
+          <h2 id="featured-title">Places worth the journey</h2>
+          <Link className="text-link" to="/destinations">All destinations <ArrowRight size={18} aria-hidden="true" /></Link>
+        </div>
+        {catalog.isFetching && !catalog.data ? <DestinationSkeleton /> : catalog.isError ? (
+          <DestinationFailure retry={catalog.refetch} />
+        ) : featured.length ? (
+          <ul className="card-grid">{featured.map((destination) => <DestinationCard key={destination.slug} destination={destination} />)}</ul>
+        ) : <DestinationEmpty query="" />}
       </section>
-    </div>
+
+      <section className="collections section-space" aria-labelledby="collections-title">
+        <div className="container">
+          <div className="section-heading"><h2 id="collections-title">Explore by interest</h2></div>
+          <ul className="collection-grid">
+            {collections.map(({ id, label, icon: Icon }) => (
+              <li key={id}>
+                <Link to={destinationSearchUrl('', id)}>
+                  <Icon aria-hidden="true" size={25} />
+                  <span>{label}</span>
+                  <ArrowUpRight className="collection-arrow" aria-hidden="true" size={17} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section className="container section-space" aria-labelledby="prompts-title">
+        <div className="prompt-panel">
+          <div>
+            <h2 id="prompts-title">Where to begin?</h2>
+            <p>Start with a question and find the place that answers it.</p>
+          </div>
+          <ul>
+            {travelPrompts.map(({ slug, section, label }) => (
+              <li key={label}>
+                <Link to={`/destinations/${slug}#${section}`}>{label}<ArrowRight size={19} aria-hidden="true" /></Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    </>
   )
 }

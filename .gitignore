@@ -20,6 +20,8 @@ dist/
 .vite/
 *.tsbuildinfo
 npm-debug.log*
+frontend/test-results/
+frontend/playwright-report/
 
 # Docker
 compose.override.yaml

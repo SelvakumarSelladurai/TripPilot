@@ -6,11 +6,14 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from psycopg import OperationalError
 
 from app.api.router import api_router
+from app.api.routes.destinations import catalog_unavailable
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.db.database import Database
+from app.services.destinations import DestinationCatalogUnavailable
 
 logger = logging.getLogger("trippilot")
 
@@ -23,10 +26,14 @@ def create_app(settings: Settings | None = None, database: Database | None = Non
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         db.open()
-        logger.info(
-            "%s %s started (%s)", settings.app_name, settings.app_version, settings.environment
-        )
         try:
+            try:
+                db.prepare_catalog()
+            except OperationalError:
+                logger.warning("Destination catalog preparation deferred", exc_info=True)
+            logger.info(
+                "%s %s started (%s)", settings.app_name, settings.app_version, settings.environment
+            )
             yield
         finally:
             db.close()
@@ -43,6 +50,7 @@ def create_app(settings: Settings | None = None, database: Database | None = Non
     )
     app.state.settings = settings
     app.state.db = db
+    app.add_exception_handler(DestinationCatalogUnavailable, catalog_unavailable)
 
     if settings.cors_origins:
         app.add_middleware(

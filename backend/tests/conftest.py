@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import Settings
+from app.db.database import Database
 from app.main import create_app
 
 
@@ -21,10 +22,28 @@ class FakeDatabase:
     def close(self) -> None:
         self.closed = True
 
+    def prepare_catalog(self) -> None:
+        pass
+
     def ping(self) -> float:
         if not self.healthy:
             raise ConnectionError("database unreachable")
         return 1.234
+
+
+@pytest.fixture(scope="module")
+def database() -> Iterator[Database]:
+    db = Database(Settings(db_connect_timeout_seconds=2))
+    db.open()
+    try:
+        db.ping()
+    except Exception as exc:  # noqa: BLE001
+        db.close()
+        pytest.skip(f"PostgreSQL not reachable: {exc.__class__.__name__}")
+    try:
+        yield db
+    finally:
+        db.close()
 
 
 @pytest.fixture
