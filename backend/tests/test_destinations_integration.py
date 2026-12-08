@@ -1,0 +1,229 @@
+"""Exercise the real startup and destination APIs in a disposable PostgreSQL schema."""
+
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+from psycopg import OperationalError, errors, sql
+
+from app.core.config import Settings
+from app.db import migrate, seed
+from app.db.database import Database
+from app.main import create_app
+from tests.test_destinations import EXPECTED_SLUGS
+
+pytestmark = pytest.mark.integration
+
+
+@pytest.fixture(scope="module")
+def catalog_settings(database: Database) -> Iterator[Settings]:
+    schema = f"test_destinations_{uuid4().hex}"
+    with database.connection() as conn:
+        conn.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
+    try:
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setenv("PGOPTIONS", f"-c search_path={schema}")
+            yield Settings(environment="test", db_connect_timeout_seconds=2)
+    finally:
+        with database.connection() as conn:
+            conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
+
+
+@pytest.fixture(scope="module")
+def catalog_client(catalog_settings: Settings) -> Iterator[TestClient]:
+    with TestClient(create_app(catalog_settings)) as client:
+        yield client
+
+
+def test_all_destinations_list_and_detail(catalog_client: TestClient) -> None:
+    response = catalog_client.get("/api/destinations")
+    assert response.status_code == 200
+    results = response.json()
+    assert len(results) == 15
+    assert {entry["slug"] for entry in results} == EXPECTED_SLUGS
+    assert [entry["name_en"] for entry in results] == sorted(entry["name_en"] for entry in results)
+    for destination in seed.load_catalog():
+        expected = destination.model_dump()
+        expected["aliases"] = sorted(expected["aliases"])
+        response = catalog_client.get(f"/api/destinations/{destination.slug}")
+        assert response.status_code == 200
+        assert response.json() == expected
+        assert expected in results
+
+
+@pytest.mark.parametrize(
+    ("query", "slugs"),
+    [
+        ("  kOvAi ", ["coimbatore"]),
+        ("MADRAS", ["chennai"]),
+        ("Tanjore", ["thanjavur"]),
+        ("Trichy", ["tiruchirappalli"]),
+        ("Udhagamandalam", ["ooty"]),
+        ("Tuticorin", ["thoothukudi"]),
+        ("\tCape  \t Comorin\n ", ["kanyakumari"]),
+        ("மதுரை", ["madurai"]),
+        ("Mamall", ["mahabalipuram"]),
+        ("puram", ["kanchipuram", "mahabalipuram"]),
+        ("TIRUCHIRAPPALLI", ["tiruchirappalli"]),
+        ("unknown", []),
+        ("%_", []),
+    ],
+)
+def test_search(catalog_client: TestClient, query: str, slugs: list[str]) -> None:
+    response = catalog_client.get("/api/destinations", params={"q": query})
+    assert response.status_code == 200
+    assert [destination["slug"] for destination in response.json()] == slugs
+
+
+def test_unknown_destination_returns_404(catalog_client: TestClient) -> None:
+    response = catalog_client.get("/api/destinations/unknown")
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Destination not found"}
+
+
+def test_invalid_destination_requests(catalog_client: TestClient) -> None:
+    assert catalog_client.get("/api/destinations/?q=").status_code == 422
+    assert catalog_client.get("/api/destinations/UNKNOWN").status_code == 422
+
+
+def test_concurrent_and_repeated_startups_keep_exact_catalog(
+    catalog_client: TestClient, catalog_settings: Settings
+) -> None:
+    before = catalog_client.get("/api/destinations").json()
+
+    def start_application() -> None:
+        with TestClient(create_app(catalog_settings)) as client:
+            assert client.get("/api/destinations").json() == before
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        list(executor.map(lambda _: start_application(), range(2)))
+
+    with catalog_client.app.state.db.connection() as conn:
+        assert conn.execute("SELECT count(*) FROM destinations").fetchone() == (15,)
+        assert conn.execute("SELECT version FROM schema_migrations").fetchall() == [
+            ("0001_destinations.sql",)
+        ]
+
+
+def test_failed_seed_rolls_back_all_changes(
+    catalog_client: TestClient, catalog_settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    before = catalog_client.get("/api/destinations").json()
+    catalog = seed.load_catalog()
+    catalog[0].description = "This update must be rolled back."
+    catalog[0].aliases.append(catalog[1].aliases[0].swapcase())
+    monkeypatch.setattr(seed, "load_catalog", lambda: catalog)
+
+    with pytest.raises(errors.UniqueViolation), TestClient(create_app(catalog_settings)):
+        pytest.fail("Startup should reject the duplicate alias")
+
+    assert catalog_client.get("/api/destinations").json() == before
+
+
+def test_applies_pending_migrations_once_and_rejects_edited_files(
+    catalog_client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    original = migrate.MIGRATIONS_DIR / "0001_destinations.sql"
+    (tmp_path / original.name).write_bytes(original.read_bytes())
+    new_migration = tmp_path / "0002_example.sql"
+    new_migration.write_text("CREATE TABLE example (id integer PRIMARY KEY);", encoding="utf-8")
+    monkeypatch.setattr(migrate, "MIGRATIONS_DIR", tmp_path)
+
+    with catalog_client.app.state.db.connection() as conn, conn.transaction(force_rollback=True):
+        migrate.apply_migrations(conn)
+        migrate.apply_migrations(conn)
+        assert conn.execute("SELECT count(*) FROM example").fetchone() == (0,)
+        assert conn.execute("SELECT count(*) FROM schema_migrations").fetchone() == (2,)
+
+        new_migration.write_text("SELECT 1;", encoding="utf-8")
+        with pytest.raises(RuntimeError, match="migration history"):
+            migrate.apply_migrations(conn)
+
+
+def test_catalog_initialization_retries_after_startup_connection_failure(
+    catalog_settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db = Database(catalog_settings)
+    prepare_catalog = db.prepare_catalog
+
+    def unavailable_once() -> None:
+        monkeypatch.setattr(db, "prepare_catalog", prepare_catalog)
+        raise OperationalError("PostgreSQL temporarily unavailable")
+
+    monkeypatch.setattr(db, "prepare_catalog", unavailable_once)
+    with TestClient(create_app(catalog_settings, database=db)) as client:
+        assert client.get("/api/health/live").status_code == 200
+        response = client.get("/api/destinations")
+        assert response.status_code == 200
+        assert len(response.json()) == 15
+
+
+def test_postgresql_enforces_catalog_constraints(catalog_client: TestClient) -> None:
+    db = catalog_client.app.state.db
+    with db.connection() as conn:
+        destination_id, slug = conn.execute("SELECT id, slug FROM destinations LIMIT 1").fetchone()
+
+    cases = [
+        (
+            errors.CheckViolation,
+            "UPDATE destinations SET slug = %s WHERE id = %s",
+            ("Bad Slug", destination_id),
+        ),
+        (
+            errors.UniqueViolation,
+            "UPDATE destinations SET slug = %s WHERE id <> %s",
+            (slug, destination_id),
+        ),
+        (
+            errors.UniqueViolation,
+            "INSERT INTO destination_aliases VALUES (%s, %s)",
+            (destination_id, "  cAPE\t COmorin "),
+        ),
+        (
+            errors.ForeignKeyViolation,
+            "INSERT INTO destination_aliases VALUES (%s, %s)",
+            (-1, "No place"),
+        ),
+        (
+            errors.CheckViolation,
+            "INSERT INTO destination_aliases VALUES (%s, %s)",
+            (destination_id, "\t "),
+        ),
+        (
+            errors.CheckViolation,
+            "INSERT INTO destination_highlights VALUES (%s, %s, %s, %s)",
+            (destination_id, "not_a_category", 1, "Some content"),
+        ),
+        (
+            errors.CheckViolation,
+            "INSERT INTO destination_highlights VALUES (%s, %s, %s, %s)",
+            (destination_id, "festivals", 0, "Some content"),
+        ),
+        (
+            errors.UniqueViolation,
+            "INSERT INTO destination_highlights VALUES (%s, %s, %s, %s)",
+            (destination_id, "festivals", 1, "Some content"),
+        ),
+        (
+            errors.ForeignKeyViolation,
+            "INSERT INTO destination_highlights VALUES (%s, %s, %s, %s)",
+            (-1, "festivals", 1, "Some content"),
+        ),
+    ]
+
+    for error, statement, params in cases:
+        with pytest.raises(error), db.connection() as conn:
+            conn.execute(statement, params)
+
+    with db.connection() as conn, conn.transaction(force_rollback=True):
+        conn.execute("DELETE FROM destinations WHERE id = %s", (destination_id,))
+        assert conn.execute(
+            "SELECT count(*) FROM destination_aliases WHERE destination_id = %s", (destination_id,)
+        ).fetchone() == (0,)
+        assert conn.execute(
+            "SELECT count(*) FROM destination_highlights WHERE destination_id = %s",
+            (destination_id,),
+        ).fetchone() == (0,)

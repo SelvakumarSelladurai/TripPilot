@@ -4,11 +4,14 @@ import logging
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from threading import Lock
 
 import psycopg
 from psycopg_pool import ConnectionPool
 
 from app.core.config import Settings
+from app.db.migrate import apply_migrations
+from app.db.seed import seed_destinations
 
 logger = logging.getLogger(__name__)
 
@@ -22,6 +25,8 @@ class Database:
 
     def __init__(self, settings: Settings) -> None:
         self._timeout = float(settings.db_connect_timeout_seconds)
+        self._catalog_ready = False
+        self._catalog_lock = Lock()
         self._pool = ConnectionPool(
             conninfo=settings.database_conninfo,
             min_size=settings.db_pool_min_size,
@@ -37,6 +42,17 @@ class Database:
 
     def close(self) -> None:
         self._pool.close()
+
+    def prepare_catalog(self) -> None:
+        with self._catalog_lock:
+            if self._catalog_ready:
+                return
+            with self.connection() as conn:
+                # Serialise migrations and seeding across application processes.
+                conn.execute("SELECT pg_advisory_xact_lock(%s)", (0x5472697050696C6F,))
+                apply_migrations(conn)
+                seed_destinations(conn)
+            self._catalog_ready = True
 
     @contextmanager
     def connection(self) -> Iterator[psycopg.Connection]:

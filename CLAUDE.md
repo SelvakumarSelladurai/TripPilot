@@ -6,8 +6,8 @@ Guidance for AI coding agents working in this repository.
 
 TripPilot — AI Travel Companion for exploring Tamil Nadu. Monorepo with `frontend/` (React SPA)
 and `backend/` (FastAPI), run together by `compose.yaml` (db → backend → frontend/Nginx).
-Current state: **Phase 1 foundation only**. Destinations, chatbot, auth and Gemini/RAG are not
-built yet — don't add them unless the task asks for it.
+**Phases 1–3** provide the project foundation, PostgreSQL migrations and destination API.
+The destination UI, chatbot, authentication and Gemini/RAG are planned.
 
 ## Commands
 
@@ -40,9 +40,19 @@ running it.
   Secrets are `SecretStr`.
 - Database: psycopg 3 with a pool (`app/db/database.py`), accessed via `DatabaseDep`. Use
   parameterised queries only (`conn.execute(sql, params)`), never string formatting.
+- Put schema changes in new numbered SQL files under `app/db/migrations/`. Keep applied files
+  immutable. The startup transaction applies migrations, records checksums and seeds the catalog
+  while holding a PostgreSQL advisory lock.
+- Update bundled content in `app/data/destinations.json`. Startup matches records by canonical
+  slug and refreshes aliases and highlights for those records. Renaming or removing a bundled
+  slug requires a migration for existing databases.
+- `GET /api/destinations` lists the catalog and accepts optional `q` for case-insensitive,
+  whitespace-normalized name, slug and alias search. `GET /api/destinations/{slug}` fetches one
+  record by canonical slug. Maintain the OpenAPI metadata in the destination router.
 - Request/response bodies are Pydantic models in `app/schemas/`.
 - Tests build the app with `create_app(settings=..., database=FakeDatabase())`; mark tests that
-  need PostgreSQL with `@pytest.mark.integration`.
+  need PostgreSQL with `@pytest.mark.integration`. Destination integration tests use a disposable
+  schema and require permission to create schemas.
 - Python 3.12, ruff for lint + format (line length 100).
 
 ### Frontend
@@ -61,4 +71,4 @@ running it.
   placeholder and to `Settings`.
 - Don't publish the backend or database ports in `compose.yaml`; local overrides go in the
   git-ignored `compose.override.yaml`.
-- Reference repositories (e.g. Gradworthy) are read-only.
+- Reference repositories (Gradworthy and Tamil Nadu Travel Buddy) are read-only.
