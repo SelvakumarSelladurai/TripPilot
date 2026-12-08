@@ -120,6 +120,7 @@ only to the backend. TripPilot logs fallback reasons without the key, question, 
 Open `/login` to sign in or follow **Create an account**. The `/account` page links to
 `/sign-out`, where you can confirm or cancel signing out. Usernames are case-insensitive and
 use 3–32 ASCII letters, digits, or underscores. New passwords require at least 15 characters.
+Sign-in, registration, and sign-out have a standalone layout with a link back to the site.
 
 | Endpoint | Behavior |
 | --- | --- |

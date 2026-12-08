@@ -15,15 +15,8 @@ import { getCurrentAccount } from '@/services/authService'
 
 export const router = createBrowserRouter([
   {
-    path: '/',
-    element: <MainLayout />,
     errorElement: <RouteErrorPage />,
     children: [
-      { index: true, element: <HomePage /> },
-      { path: 'destinations', element: <DestinationsPage /> },
-      { path: 'destinations/:slug', element: <DestinationDetailPage /> },
-      { path: 'about', element: <AboutPage /> },
-      { path: 'buddy', element: <BuddyPage /> },
       {
         path: 'login',
         element: <SignInPage key="login" />,
@@ -39,6 +32,18 @@ export const router = createBrowserRouter([
         loader: ({ request }) => getCurrentAccount(request.signal),
         hydrateFallbackElement: <p className="container section-space" role="status">Checking your session…</p>,
       },
+    ],
+  },
+  {
+    path: '/',
+    element: <MainLayout />,
+    errorElement: <RouteErrorPage />,
+    children: [
+      { index: true, element: <HomePage /> },
+      { path: 'destinations', element: <DestinationsPage /> },
+      { path: 'destinations/:slug', element: <DestinationDetailPage /> },
+      { path: 'about', element: <AboutPage /> },
+      { path: 'buddy', element: <BuddyPage /> },
       {
         path: 'account',
         element: <AccountPage />,
