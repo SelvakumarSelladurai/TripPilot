@@ -1,0 +1,114 @@
+{
+  "valparai": {
+    "alt": "Tea-covered hills in Valparai",
+    "author": "Raghunath Mva",
+    "source": "https://commons.wikimedia.org/wiki/File:Tea_Estate_At_Valparai.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "madurai": {
+    "alt": "Sculpted west tower of Meenakshi Amman Temple",
+    "author": "KennyOMG",
+    "source": "https://commons.wikimedia.org/wiki/File:Meenakshi_Amman_West_Tower.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "ooty": {
+    "alt": "Ooty Lake framed by the Nilgiri hills",
+    "author": "Vinayaraj",
+    "source": "https://commons.wikimedia.org/wiki/File:Ooty_lake.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "chennai": {
+    "alt": "Red-brick Chennai Central railway station",
+    "author": "jamal haider from india",
+    "source": "https://commons.wikimedia.org/wiki/File:Chennai_Central.jpg",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  "kodaikanal": {
+    "alt": "Boats on Kodaikanal Lake in the mist",
+    "author": "KARTY JazZ",
+    "source": "https://commons.wikimedia.org/wiki/File:Boating_in_Kodaikanal_Lake_with_Mist.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "kanyakumari": {
+    "alt": "Vivekananda Rock Memorial off the Kanyakumari coast",
+    "author": "Ravivg5",
+    "source": "https://commons.wikimedia.org/wiki/File:Vivekananda_Rock_Memorial,_Kanyakumari.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "thanjavur": {
+    "alt": "Brihadisvara Temple in Thanjavur at sunrise",
+    "author": "KARTY JazZ",
+    "source": "https://commons.wikimedia.org/wiki/File:1000_years_Old_Thanjavur_Brihadeeshwara_Temple_View_at_Sunrise.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "coimbatore": {
+    "alt": "Perur Pateeswarar Temple in Coimbatore",
+    "author": "Balajijagadesh",
+    "source": "https://commons.wikimedia.org/wiki/File:PERUR_PATTEESHWARAR_TEMPLE.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "mahabalipuram": {
+    "alt": "The stone towers of Shore Temple in Mahabalipuram",
+    "author": "Vyacheslav Argenberg",
+    "source": "https://commons.wikimedia.org/wiki/File:Mamallapuram,_Shore_Temple,_India.jpg",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
+  },
+  "rameswaram": {
+    "alt": "Rameswaram by the water in the morning",
+    "author": "Prasanth C7",
+    "source": "https://commons.wikimedia.org/wiki/File:Rameswaram_Morning.jpg",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en"
+  },
+  "kanchipuram": {
+    "alt": "Vaikunta Perumal Temple in Kanchipuram",
+    "author": "Sridhar.selvaraj",
+    "source": "https://commons.wikimedia.org/wiki/File:Parameswara_Vinnagaram.JPG",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "tiruchirappalli": {
+    "alt": "Tiruchirappalli’s Rockfort above the city",
+    "author": "Adam Jones Adam63",
+    "source": "https://commons.wikimedia.org/wiki/File:Rock_Fortress_-_Tiruchirappalli_-_India.JPG",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "velankanni": {
+    "alt": "The white Basilica of Our Lady of Good Health",
+    "author": "Rejoy2003",
+    "source": "https://commons.wikimedia.org/wiki/File:Velankanni_Church_2026.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "palani": {
+    "alt": "Palani from above",
+    "author": "Vishwa Sundar",
+    "source": "https://commons.wikimedia.org/wiki/File:Palani_Town.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "yercaud": {
+    "alt": "Tree-lined Yercaud Lake",
+    "author": "Riju K",
+    "source": "https://commons.wikimedia.org/wiki/File:Yercaud_lake.jpg",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  "thoothukudi": {
+    "alt": "Our Lady of Snows Basilica in Thoothukudi",
+    "author": "balaboss",
+    "source": "https://commons.wikimedia.org/wiki/File:Our_lady_of_snows_basilica.JPG",
+    "license": "Public domain",
+    "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/"
+  }
+}

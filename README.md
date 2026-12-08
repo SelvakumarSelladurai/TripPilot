@@ -1,8 +1,8 @@
 # TripPilot — AI Travel Companion
 
-TripPilot helps visitors explore Tamil Nadu. **Phases 1–3** provide the project foundation,
-PostgreSQL migrations and a searchable API for 15 destinations. The destination UI and travel
-chatbot are planned.
+TripPilot helps visitors explore Tamil Nadu. **Phases 1–4** provide a searchable travel site
+with 15 destination guides, English and Tamil place names, and photography. The AI Travel
+Buddy page previews the planned travel chatbot.
 
 | Layer          | Stack                                                                   |
 | -------------- | ----------------------------------------------------------------------- |
@@ -36,6 +36,8 @@ docker compose up -d --build
 | URL                                    | What                                       |
 | -------------------------------------- | ------------------------------------------ |
 | http://localhost:8080                  | Web app                                    |
+| http://localhost:8080/destinations     | Search and browse the destination catalog |
+| http://localhost:8080/buddy            | AI Travel Buddy preview                   |
 | http://localhost:8080/api/health       | Health report incl. database (503 if down) |
 | http://localhost:8080/api/health/live  | Liveness only (no dependencies)            |
 | http://localhost:8080/api/destinations | Destination list and search               |
@@ -131,6 +133,18 @@ npm install
 npm run dev                              # http://localhost:5173, proxies /api → :8000
 ```
 
+## Frontend and photography
+
+`frontend/src/index.css` defines the ivory and forest-green palette, typography, spacing and
+layout tokens. Fraunces, DM Sans and Noto Sans Tamil are served locally. Destination data comes
+from the API and is cached with Redux Toolkit Query. Search and collection selections live in
+the URL, so results can be bookmarked or reloaded.
+
+The homepage and destination guides use photographs licensed through Wikimedia Commons or
+released into the public domain. The images are resized and encoded as WebP. The About page
+shows each source, author and license, including for resized copies under share-alike terms.
+[Photography credits manifest](frontend/src/assets/photos/credits.json)
+
 ## Quality checks
 
 ```bash
@@ -139,12 +153,17 @@ cd frontend
 npm run lint          # ESLint (typescript-eslint, react-hooks, react-refresh)
 npm run typecheck     # tsc -b
 npm run build         # typecheck + production build
+npx playwright install chromium
+npm test              # run browser tests against the running Compose stack
 
 # Backend
 cd backend
 ruff check . && ruff format --check .
 pytest                # unit tests; integration tests auto-skip without PostgreSQL
 ```
+
+Playwright uses `http://127.0.0.1:8080` by default. Set `TRIPPILOT_TEST_URL` to test another
+origin or `PLAYWRIGHT_CHANNEL=chrome` to use an installed Google Chrome.
 
 Run the whole backend suite, including database integration tests, against the Compose database.
 Destination integration tests create and drop an isolated schema, so the test role needs permission
@@ -212,6 +231,6 @@ trippilot/
 - **Phase 1** — project foundation ✅
 - **Phase 2** — PostgreSQL schema and migrations ✅
 - **Phase 3** — destination catalog, seeding and search API ✅
-- Destination discovery UI
+- **Phase 4** — destination discovery site and design system ✅
 - AI travel chatbot (Gemini + RAG over destination content)
 - Authentication

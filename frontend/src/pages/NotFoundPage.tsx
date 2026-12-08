@@ -1,14 +1,22 @@
+import { ArrowRight, Compass } from 'lucide-react'
 import { Link } from 'react-router'
 
-export function NotFoundPage() {
+import { usePageTitle } from '@/hooks/usePageTitle'
+
+export function NotFoundPage({ destination = false }: { destination?: boolean }) {
+  usePageTitle(destination ? 'Destination not found' : 'Page not found')
+
   return (
-    <div className="mx-auto flex max-w-md flex-1 flex-col items-center justify-center px-4 py-24 text-center">
-      <p className="text-sm font-semibold text-brand-700">404</p>
-      <h1 className="mt-2 text-2xl font-bold text-slate-900">This road doesn't lead anywhere</h1>
-      <p className="mt-2 text-slate-600">The page you're looking for doesn't exist.</p>
-      <Link to="/" className="mt-6 font-medium text-brand-700 hover:text-brand-900">
-        Back to home
-      </Link>
-    </div>
+    <section className="container section-space">
+      <div className="feedback feedback--page">
+        <Compass size={40} aria-hidden="true" />
+        <p className="place-label">404</p>
+        <h1>{destination ? 'Destination not found' : 'You’ve taken a wrong turn'}</h1>
+        <p>{destination ? 'Explore the catalog to find a destination.' : 'We couldn’t find this page. Pick another place to start.'}</p>
+        <Link className="button button--forest" to={destination ? '/destinations' : '/'}>
+          {destination ? 'All destinations' : 'Back to home'} <ArrowRight size={18} aria-hidden="true" />
+        </Link>
+      </div>
+    </section>
   )
 }

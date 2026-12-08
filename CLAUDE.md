@@ -6,8 +6,9 @@ Guidance for AI coding agents working in this repository.
 
 TripPilot — AI Travel Companion for exploring Tamil Nadu. Monorepo with `frontend/` (React SPA)
 and `backend/` (FastAPI), run together by `compose.yaml` (db → backend → frontend/Nginx).
-**Phases 1–3** provide the project foundation, PostgreSQL migrations and destination API.
-The destination UI, chatbot, authentication and Gemini/RAG are planned.
+**Phases 1–4** provide the project foundation, PostgreSQL migrations, destination API, and
+destination discovery site. The AI Travel Buddy page is a placeholder for the planned
+chatbot. Authentication and Gemini/RAG are planned.
 
 ## Commands
 
@@ -18,6 +19,7 @@ docker compose ps                     # all three services should be (healthy)
 
 # Frontend (cd frontend)
 npm run lint && npm run typecheck && npm run build
+npm test                             # Playwright against the Compose stack on :8080
 npm run dev                           # Vite on :5173, proxies /api → localhost:8000
 
 # Backend (cd backend; venv at backend/.venv)
@@ -62,6 +64,10 @@ running it.
   per backend area. Keep API types in `src/types/` in sync with `backend/app/schemas/`.
 - Routes are declared in `src/app/router.tsx` (React Router, data router). Page components live
   in `src/pages/`, shells in `src/layouts/`.
+- Destination queries use Redux Toolkit Query with `destinationService.ts` and the shared API
+  client. Keep search and collection selections in the URL. Use API data for destination content.
+- Keep photo author, source and license details in `src/assets/photos/credits.json`. The About
+  page renders this manifest.
 - Styling: Tailwind CSS v4 (CSS-first config in `src/index.css`, brand colours `brand-*`,
   `saffron-*`). Import with the `@/` alias.
 - TypeScript is pinned to ~6.0 because typescript-eslint doesn't support TS 7 yet.
