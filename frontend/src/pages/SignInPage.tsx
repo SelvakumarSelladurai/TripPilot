@@ -1,0 +1,90 @@
+import { useState, type SubmitEvent } from 'react'
+import { Link, useNavigate } from 'react-router'
+
+import { AuthLayout } from '@/features/auth/AuthLayout'
+import { usePageTitle } from '@/hooks/usePageTitle'
+import { ApiError } from '@/services/apiClient'
+import { register, signIn } from '@/services/authService'
+
+function accountError(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 401) return 'Check your username and password and try again.'
+    if (error.status === 409) return 'That username is already in use.'
+    if (error.status === 422) return 'Check the username and password requirements and try again.'
+    if (error.status === 429) return 'Too many attempts. Wait a minute and try again.'
+  }
+  return 'The account service is unavailable. Try again shortly.'
+}
+
+export function SignInPage({ creating = false }: { creating?: boolean }) {
+  const title = creating ? 'Create an account' : 'Sign in'
+  usePageTitle(title)
+  const navigate = useNavigate()
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (pending) return
+    const form = event.currentTarget
+    const fields = new FormData(form)
+    const credentials = {
+      username: String(fields.get('username') ?? ''),
+      password: String(fields.get('password') ?? ''),
+    }
+    setPending(true)
+    setError('')
+    try {
+      if (creating) await register(credentials)
+      try {
+        await signIn(credentials)
+      } catch (error) {
+        if (!creating) throw error
+        await navigate('/login', { replace: true })
+        return
+      }
+      form.reset()
+      await navigate('/account', { replace: true })
+    } catch (error) {
+      setError(accountError(error))
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <AuthLayout>
+      <h1 id="auth-title">{title}</h1>
+      <form className="account-form" method="post" onSubmit={submit}>
+        <label htmlFor="account-username">Username</label>
+        <input id="account-username" name="username" autoComplete="username" required
+          minLength={3} maxLength={32} pattern="[A-Za-z0-9_]{3,32}"
+          autoCapitalize="none" spellCheck={false} aria-describedby={creating ? 'username-hint' : undefined} />
+        {creating && <small id="username-hint">3 to 32 letters, digits, or underscores.</small>}
+        <label htmlFor="account-password">Password</label>
+        <div className="auth-password-field">
+          <input id="account-password" name="password" type={showPassword ? 'text' : 'password'} required
+            autoComplete={creating ? 'new-password' : 'current-password'}
+            minLength={creating ? 15 : undefined} maxLength={128}
+            aria-describedby={creating ? 'password-hint' : undefined} />
+          <button type="button" aria-controls="account-password"
+            onClick={() => setShowPassword(!showPassword)}>
+            {showPassword ? 'Hide password' : 'Show password'}
+          </button>
+        </div>
+        {creating && <small id="password-hint">Use at least 15 characters.</small>}
+        {error && <p className="auth-error" role="alert">{error}</p>}
+        <button type="submit" className="button button--forest" disabled={pending}>
+          {pending ? (creating ? 'Creating account…' : 'Signing in…') : title}
+        </button>
+      </form>
+      <div className="auth-actions">
+        <Link className="text-link" to={creating ? '/login' : '/register'}>
+          {creating ? 'Already have an account? Sign in' : 'Create an account'}
+        </Link>
+        {!creating && <Link className="text-link" to="/destinations">Continue as a guest</Link>}
+      </div>
+    </AuthLayout>
+  )
+}

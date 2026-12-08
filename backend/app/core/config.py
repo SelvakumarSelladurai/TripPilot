@@ -37,6 +37,22 @@ class Settings(BaseSettings):
     db_pool_max_size: int = Field(default=10, ge=1)
     db_connect_timeout_seconds: int = Field(default=5, ge=1)
 
+    # Travel Buddy synthesis
+    buddy_gemini_enabled: bool = False
+    gemini_api_key: SecretStr = SecretStr("")
+    buddy_gemini_model: str = Field(default="gemini-3.5-flash-lite", min_length=1)
+    buddy_gemini_timeout_seconds: float = Field(default=8, gt=0, le=30)
+    buddy_gemini_max_context_sections: int = Field(default=12, ge=1, le=40)
+    buddy_gemini_max_context_chars: int = Field(default=6000, ge=1, le=20000)
+
+    # Accounts
+    auth_session_seconds: int = Field(default=604800, ge=60, le=2592000)
+    auth_cookie_secure: bool = False
+
+    @property
+    def secure_session_cookie(self) -> bool:
+        return self.auth_cookie_secure or self.environment in ("staging", "production")
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_csv(cls, value: object) -> object:

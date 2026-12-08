@@ -1,0 +1,314 @@
+import asyncio
+import json
+
+import httpx2
+import pytest
+from fastapi.testclient import TestClient
+from psycopg import OperationalError
+from pydantic import SecretStr
+
+from app.core.config import Settings
+from app.db.seed import load_catalog
+from app.services import buddy, buddy_gemini
+from tests.conftest import FakeDatabase
+
+
+@pytest.fixture
+def catalog(monkeypatch: pytest.MonkeyPatch):
+    destinations = load_catalog()
+    monkeypatch.setattr(buddy, "list_destinations", lambda db: destinations)
+    return {place.slug: place for place in destinations}
+
+
+@pytest.mark.parametrize(
+    ("name", "slug"),
+    [
+        ("tRiChY", "tiruchirappalli"),
+        ("Kovai", "coimbatore"),
+        ("MADRAS", "chennai"),
+        ("Cape\t  Comorin", "kanyakumari"),
+        ("திருச்சிராப்பள்ளி", "tiruchirappalli"),
+    ],
+)
+def test_uses_catalog_aliases_and_links(client: TestClient, catalog, name: str, slug: str) -> None:
+    response = client.post("/api/buddy/chat", json={"message": f"What should I do in {name}?"})
+    assert response.status_code == 200
+    (guide,) = response.json()["guides"]
+    assert guide == {
+        "slug": slug,
+        "name": catalog[slug].name_en,
+        "sections": [
+            {"title": "Overview", "items": [catalog[slug].description]},
+            {"title": "Top attractions", "items": catalog[slug].highlights.top_attractions[:3]},
+        ],
+    }
+
+
+def test_answers_multiple_topics_for_multiple_places(client: TestClient, catalog) -> None:
+    response = client.post(
+        "/api/buddy/chat", json={"message": "Best time to visit and food in Madras and Kovai"}
+    )
+    guides = response.json()["guides"]
+    assert [guide["slug"] for guide in guides] == ["chennai", "coimbatore"]
+    for guide in guides:
+        place = catalog[guide["slug"]]
+        assert guide["sections"] == [
+            {"title": "Best time to visit", "items": [place.best_time_to_visit]},
+            {"title": "Local food", "items": place.highlights.local_food[:3]},
+        ]
+
+
+@pytest.mark.parametrize(
+    ("question", "matched"),
+    [
+        ("What about food?", True),
+        ("Food in Mysuru?", False),
+        ("Food in Ootychester?", False),
+    ],
+)
+def test_only_carries_context_for_topic_only_questions(
+    client: TestClient, catalog, question: str, matched: bool
+) -> None:
+    response = client.post(
+        "/api/buddy/chat", json={"message": question, "previous_destination_slug": "ooty"}
+    )
+    payload = response.json()
+    if matched:
+        (guide,) = payload["guides"]
+        assert guide["slug"] == "ooty"
+        assert guide["sections"][0]["items"] == catalog["ooty"].highlights.local_food[:3]
+    else:
+        assert not payload["guides"]
+
+
+def test_unsupported_topic_returns_guide_without_inventing_an_answer(
+    client: TestClient, catalog
+) -> None:
+    payload = client.post(
+        "/api/buddy/chat", json={"message": "Can you recommend hotels in Ooty?"}
+    ).json()
+
+    assert "doesn’t have an answer" in payload["message"]
+    assert payload["guides"] == [{"name": "Ooty", "slug": "ooty", "sections": []}]
+
+
+@pytest.mark.parametrize("message", ["", " \t\n", "a" * 501, "Ooty\x00", None])
+def test_invalid_message_is_rejected(client: TestClient, message) -> None:
+    response = client.post("/api/buddy/chat", json={"message": message})
+    assert response.status_code == 422
+
+
+def test_buddy_reports_catalog_unavailable(
+    client: TestClient, fake_db: FakeDatabase, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unavailable() -> None:
+        raise OperationalError("internal error")
+
+    monkeypatch.setattr(fake_db, "prepare_catalog", unavailable)
+    response = client.post("/api/buddy/chat", json={"message": "Ooty"})
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Destination catalog unavailable"}
+
+
+@pytest.fixture
+def gemini(settings: Settings, monkeypatch: pytest.MonkeyPatch):
+    settings.buddy_gemini_enabled = True
+    settings.gemini_api_key = SecretStr("test-gemini-key")
+    settings.buddy_gemini_model = "test-gemini-model"
+    real_client = buddy_gemini.genai.Client
+    requests: list[httpx2.Request] = []
+
+    def install(*, text: str = "", status: int = 200, delay: float = 0, finish: str = "STOP"):
+        async def respond(request: httpx2.Request) -> httpx2.Response:
+            requests.append(request)
+            if delay:
+                await asyncio.sleep(delay)
+            if status != 200:
+                return httpx2.Response(
+                    status, json={"error": {"code": status, "message": "private provider details"}}
+                )
+            return httpx2.Response(
+                200,
+                json={
+                    "candidates": [
+                        {
+                            "finishReason": finish,
+                            "content": {"role": "model", "parts": [{"text": text}]},
+                        }
+                    ]
+                },
+            )
+
+        def make_client(**kwargs):
+            kwargs["http_options"].async_client_args = {"transport": httpx2.MockTransport(respond)}
+            return real_client(**kwargs)
+
+        monkeypatch.setattr(buddy_gemini.genai, "Client", make_client)
+        return requests
+
+    return install
+
+
+def _answer(*source_ids: int) -> str:
+    return json.dumps(
+        {"status": "answered", "message": "A concise catalog answer.", "source_ids": source_ids}
+    )
+
+
+@pytest.mark.parametrize(
+    ("question", "previous_slug", "slug", "section"),
+    [
+        ("What should I do in Trichy?", None, "tiruchirappalli", "Overview"),
+        ("Food in Kovai?", None, "coimbatore", "Local food"),
+        ("Food in Madras?", None, "chennai", "Local food"),
+        ("மதுரை உணவு?", None, "madurai", "Local food"),
+        ("What about food?", "tiruchirappalli", "tiruchirappalli", "Local food"),
+    ],
+)
+def test_gemini_receives_only_relevant_catalog_excerpts(
+    client: TestClient, catalog, gemini, question: str, previous_slug, slug: str, section: str
+) -> None:
+    requests = gemini(text=_answer(1))
+    response = client.post(
+        "/api/buddy/chat", json={"message": question, "previous_destination_slug": previous_slug}
+    )
+
+    assert response.status_code == 200
+    (sent,) = requests
+    assert sent.url.path.endswith("/models/test-gemini-model:generateContent")
+    assert sent.headers["x-goog-api-key"] == "test-gemini-key"
+    body = json.loads(sent.content)
+    config = body["generationConfig"]
+    assert config["responseMimeType"] == "application/json"
+    assert "source_ids" in config["responseJsonSchema"]["required"]
+    assert "tools" not in body
+    prompt = json.loads(body["contents"][0]["parts"][0]["text"])
+    assert prompt["question"] == question
+    sources = prompt["catalog"]
+    assert {source["slug"] for source in sources} == {slug}
+    assert {source["name_ta"] for source in sources} == {catalog[slug].name_ta}
+    assert [source["title"] for source in sources] == (
+        ["Overview", "Top attractions"] if section == "Overview" else [section]
+    )
+    assert response.json() == {
+        "message": "A concise catalog answer.",
+        "guides": [
+            {
+                "slug": slug,
+                "name": catalog[slug].name_en,
+                "sections": [{"title": section, "items": sources[0]["items"]}],
+            }
+        ],
+    }
+
+
+def test_comparison_retrieves_each_destination_within_context_limits(
+    client: TestClient, catalog, settings: Settings, gemini
+) -> None:
+    settings.buddy_gemini_max_context_sections = 2
+    settings.buddy_gemini_max_context_chars = 450
+    requests = gemini(text=_answer(2, 1))
+    response = client.post("/api/buddy/chat", json={"message": "Compare Madras and Kovai"})
+
+    (sent,) = requests
+    prompt_text = json.loads(sent.content)["contents"][0]["parts"][0]["text"]
+    context_json = prompt_text.split(',"catalog":', maxsplit=1)[1][:-1]
+    assert len(context_json) <= settings.buddy_gemini_max_context_chars
+    assert [(source["slug"], source["title"]) for source in json.loads(context_json)] == [
+        ("chennai", "Overview"),
+        ("coimbatore", "Overview"),
+    ]
+    assert [guide["slug"] for guide in response.json()["guides"]] == ["chennai", "coimbatore"]
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("What's today's weather in Trichy during the best season?", "don’t verify live weather"),
+        ("What are the ticket prices for temples in Trichy?", "don’t verify live weather"),
+        ("Opening hours for temple sites in Trichy?", "don’t verify live weather"),
+        ("When does Rockfort Temple in Trichy open?", "don’t verify live weather"),
+        ("Hotels in Trichy?", "doesn’t have an answer"),
+        ("Food in Mysuru?", "Which destination"),
+    ],
+)
+def test_missing_catalog_evidence_skips_gemini(
+    client: TestClient, catalog, gemini, question: str, expected: str
+) -> None:
+    requests = gemini(text=_answer(1))
+    response = client.post(
+        "/api/buddy/chat", json={"message": question, "previous_destination_slug": "ooty"}
+    )
+    assert not requests
+    assert expected in response.json()["message"]
+    assert all(not guide["sections"] for guide in response.json()["guides"])
+
+
+def test_gemini_can_report_insufficient_evidence(client: TestClient, catalog, gemini) -> None:
+    requests = gemini(
+        text='{"status":"insufficient_evidence","message":"Unverified details","source_ids":[]}'
+    )
+    response = client.post(
+        "/api/buddy/chat", json={"message": "Which temple in Trichy has a lift?"}
+    )
+    assert len(requests) == 1
+    assert "doesn’t have an answer" in response.json()["message"]
+    assert response.json()["guides"] == [
+        {"slug": "tiruchirappalli", "name": "Tiruchirappalli", "sections": []}
+    ]
+
+
+@pytest.mark.parametrize(
+    "provider",
+    [
+        {"text": "not JSON with private provider details"},
+        {"text": '{"status":"answered","message":"Example","source_ids":["1"]}'},
+        {"text": '{"status":"answered","message":"  ","source_ids":[1]}'},
+        {"text": '{"status":"answered","message":"Text","source_ids":[1],"links":["/bad"]}'},
+        {"text": _answer()},
+        {"text": _answer(1)},  # The comparison omits one destination.
+        {"text": _answer(1, 3)},  # Third section was outside the bounded context.
+        {"text": _answer(1), "finish": "MAX_TOKENS"},
+        {"status": 429},
+        {"status": 503},
+        {"delay": 0.5},
+    ],
+)
+def test_gemini_failures_return_catalog_fallback(
+    client: TestClient, catalog, settings: Settings, gemini, provider, caplog
+) -> None:
+    caplog.set_level("DEBUG")
+    settings.buddy_gemini_timeout_seconds = 0.1 if "delay" in provider else 8
+    requests = gemini(**provider)
+    request = {"message": "Compare Trichy and Madras? Private chat text"}
+    settings.buddy_gemini_enabled = False
+    expected = client.post("/api/buddy/chat", json=request).json()
+    settings.buddy_gemini_enabled = True
+    settings.buddy_gemini_max_context_sections = 2
+
+    response = client.post("/api/buddy/chat", json=request)
+    assert response.status_code == 200
+    assert response.json() == expected
+    assert len(requests) == 1
+    for private in ("test-gemini-key", "private provider details", "Private chat text"):
+        assert private not in caplog.text
+
+
+@pytest.mark.parametrize("skip_reason", ["disabled", "missing_key", "context_chars", "sections"])
+def test_unavailable_synthesis_uses_full_catalog_fallback(
+    client: TestClient, catalog, settings: Settings, gemini, skip_reason: str
+) -> None:
+    requests = gemini(text=_answer(1))
+    settings.buddy_gemini_enabled = skip_reason != "disabled"
+    if skip_reason == "missing_key":
+        settings.gemini_api_key = SecretStr(" ")
+    if skip_reason == "context_chars":
+        settings.buddy_gemini_max_context_chars = 100
+    if skip_reason == "sections":
+        settings.buddy_gemini_max_context_sections = 1
+    response = client.post("/api/buddy/chat", json={"message": "Compare Madras and Kovai"})
+
+    assert not requests
+    assert response.json()["message"] == "Here’s what I found in the TripPilot guides."
+    assert [guide["slug"] for guide in response.json()["guides"]] == ["chennai", "coimbatore"]
+    assert all(len(guide["sections"]) == 2 for guide in response.json()["guides"])

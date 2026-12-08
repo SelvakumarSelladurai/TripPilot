@@ -1,0 +1,294 @@
+"""Answer travel questions with destination catalog data."""
+
+import json
+import logging
+import re
+import unicodedata
+from collections.abc import Iterable
+from itertools import zip_longest
+
+from starlette.concurrency import run_in_threadpool
+
+from app.core.config import Settings
+from app.db.database import Database
+from app.schemas.buddy import BuddyGuide, BuddyRequest, BuddyResponse, BuddySection
+from app.schemas.destinations import DestinationResponse
+from app.services.buddy_gemini import synthesize
+from app.services.destinations import list_destinations
+
+logger = logging.getLogger(__name__)
+
+FOLLOW_UP = re.compile(r"^(?:and |(?:what|how) about (?:the )?)?")
+OVERVIEW = re.compile(
+    r"(?:tell me about|what (?:should|can) i (?:do|see)|things to do|what to do|"
+    r"what is there to (?:do|see)|compare|plan (?:a|my) trip|travel guide|itinerary)"
+)
+CATALOG_GAP = (
+    "The catalog doesn’t have an answer to that question. I can help with attractions, "
+    "local food, heritage, shopping, festivals, experiences, visiting seasons, and tips."
+)
+
+
+def _normalize(text: str) -> str:
+    return " ".join(unicodedata.normalize("NFC", text).casefold().split())
+
+
+def _phrases(phrases: Iterable[str]) -> re.Pattern[str]:
+    alternatives = "|".join(re.escape(phrase) for phrase in sorted(phrases, key=len, reverse=True))
+    # Tamil vowel signs and other combining marks are part of a word too.
+    return re.compile(rf"(?<![\w\u0b80-\u0bff])(?:{alternatives})(?![\w\u0b80-\u0bff])")
+
+
+LIVE_DETAILS = _phrases(
+    (
+        "weather",
+        "forecast",
+        "ticket prices",
+        "ticket price",
+        "ticket cost",
+        "ticket costs",
+        "ticket fee",
+        "entry fee",
+        "entry fees",
+        "admission",
+        "opening hours",
+        "opening time",
+        "closing time",
+        "closing hours",
+        "timings",
+        "open now",
+        "open today",
+        "open tomorrow",
+        "close today",
+        "வானிலை",
+        "நுழைவுக் கட்டணம்",
+        "திறக்கும் நேரம்",
+    )
+)
+LIVE_DETAIL_QUESTION = re.compile(
+    r"\b(?:when|what time)\b.+\b(?:open|opens|close|closes)\b|"
+    r"\b(?:is|are)\b.*\bopen(?:\s+(?:on|at|during)\b|[?!.]*$)|"
+    r"\bhow much\b.+\b(?:ticket|tickets|entry|enter|cost)\b"
+)
+
+TOPICS = (
+    (
+        "best_time_to_visit",
+        "Best time to visit",
+        _phrases(
+            (
+                "best time to visit",
+                "best time",
+                "best season",
+                "season",
+                "when should i visit",
+                "when should i go",
+                "when to go",
+                "when to visit",
+                "எப்போது",
+            )
+        ),
+    ),
+    (
+        "top_attractions",
+        "Top attractions",
+        _phrases(
+            (
+                "attractions",
+                "places to visit",
+                "sights",
+                "sightseeing",
+                "what to see",
+            )
+        ),
+    ),
+    ("local_food", "Local food", _phrases(("food", "eat", "cuisine", "dishes", "உணவு"))),
+    (
+        "temples_and_heritage",
+        "Temples and heritage",
+        _phrases(
+            (
+                "temples and heritage",
+                "temple",
+                "temples",
+                "heritage",
+                "architecture",
+                "கோவில்",
+            )
+        ),
+    ),
+    ("shopping", "Shopping", _phrases(("shopping", "shop", "markets", "souvenirs"))),
+    ("festivals", "Festivals", _phrases(("festival", "festivals", "விழா"))),
+    (
+        "local_experiences",
+        "Local experiences",
+        _phrases(("experience", "experiences", "activities")),
+    ),
+    ("practical_travel_tips", "Practical travel tips", _phrases(("travel tips", "tips", "advice"))),
+)
+
+
+def _match_places(
+    question: str, catalog: list[DestinationResponse]
+) -> tuple[list[DestinationResponse], str]:
+    names: dict[str, list[DestinationResponse]] = {}
+    for place in catalog:
+        for name in {
+            _normalize(value)
+            for value in (place.slug, place.name_en, place.name_ta, *place.aliases)
+        }:
+            names.setdefault(name, []).append(place)
+
+    if not names:
+        return [], question
+
+    pattern = _phrases(names)
+    matched = {
+        place.slug: place
+        for mention in pattern.finditer(question)
+        for place in names[mention.group()]
+    }
+    return list(matched.values()), " ".join(pattern.sub(" ", question).split())
+
+
+def _retrieve_guides(request: BuddyRequest, catalog: list[DestinationResponse]) -> BuddyResponse:
+    question = _normalize(request.message)
+    places, topic_text = _match_places(question, catalog)
+    topics = [(key, title) for key, title, pattern in TOPICS if pattern.search(topic_text)]
+
+    # Only reuse context for short topic-only follow-ups. An unknown new place must not
+    # inherit the previous destination.
+    if not places and request.previous_destination_slug:
+        follow_up = FOLLOW_UP.sub("", question, count=1).rstrip("?!.,").strip()
+        if LIVE_DETAILS.fullmatch(follow_up) or any(
+            pattern.fullmatch(follow_up) for _, _, pattern in TOPICS
+        ):
+            places = [place for place in catalog if place.slug == request.previous_destination_slug]
+
+    if not places:
+        return BuddyResponse(
+            message="Which destination are you planning to visit? Try asking about a place in "
+            "the TripPilot catalog, like “What should I do in Trichy?”",
+            guides=[],
+        )
+
+    if LIVE_DETAILS.search(topic_text) or LIVE_DETAIL_QUESTION.search(topic_text):
+        return BuddyResponse(
+            message="The TripPilot guides don’t verify live weather, ticket prices, or opening "
+            "hours. Check a current forecast or the attraction’s official information.",
+            guides=[
+                BuddyGuide(slug=place.slug, name=place.name_en, sections=[]) for place in places
+            ],
+        )
+
+    overview = not topics and (
+        not topic_text.strip("?!., ") or OVERVIEW.search(topic_text) is not None
+    )
+    message = "Here’s what I found in the TripPilot guides." if topics or overview else CATALOG_GAP
+
+    guides = []
+    for place in places:
+        highlights = place.highlights.model_dump()
+        sections = (
+            [
+                BuddySection(title="Overview", items=[place.description]),
+                BuddySection(title="Top attractions", items=highlights["top_attractions"][:3]),
+            ]
+            if overview
+            else [
+                BuddySection(
+                    title=title,
+                    items=[place.best_time_to_visit]
+                    if key == "best_time_to_visit"
+                    else highlights[key][:3],
+                )
+                for key, title in topics
+            ]
+        )
+        guides.append(BuddyGuide(slug=place.slug, name=place.name_en, sections=sections))
+
+    return BuddyResponse(message=message, guides=guides)
+
+
+def _gemini_context(
+    guides: list[BuddyGuide], tamil_names: dict[str, str], settings: Settings
+) -> tuple[str, dict[int, tuple[BuddyGuide, BuddySection]]]:
+    excerpts: list[str] = []
+    sources: dict[int, tuple[BuddyGuide, BuddySection]] = {}
+    context_chars = 2  # JSON array brackets
+
+    # Take one section per destination per round so a comparison can cover every place.
+    for sections in zip_longest(*(guide.sections for guide in guides)):
+        for guide, section in zip(guides, sections, strict=True):
+            if section is None:
+                continue
+            source_id = len(excerpts) + 1
+            excerpt = json.dumps(
+                {
+                    "id": source_id,
+                    "slug": guide.slug,
+                    "name_en": guide.name,
+                    "name_ta": tamil_names[guide.slug],
+                    **section.model_dump(),
+                },
+                ensure_ascii=False,
+                separators=(",", ":"),
+            )
+            next_size = context_chars + len(excerpt) + bool(excerpts)  # comma between excerpts
+            if next_size > settings.buddy_gemini_max_context_chars:
+                continue
+            excerpts.append(excerpt)
+            sources[source_id] = (guide, section)
+            context_chars = next_size
+            if len(excerpts) == settings.buddy_gemini_max_context_sections:
+                return "[" + ",".join(excerpts) + "]", sources
+    return "[" + ",".join(excerpts) + "]", sources
+
+
+async def answer_question(db: Database, request: BuddyRequest, settings: Settings) -> BuddyResponse:
+    catalog = await run_in_threadpool(list_destinations, db)
+    fallback = _retrieve_guides(request, catalog)
+    api_key = settings.gemini_api_key.get_secret_value().strip()
+    if not settings.buddy_gemini_enabled or not api_key:
+        return fallback
+
+    expected_slugs = {guide.slug for guide in fallback.guides}
+    if not expected_slugs or not all(guide.sections for guide in fallback.guides):
+        return fallback
+    tamil_names = {place.slug: place.name_ta for place in catalog}
+    context_json, sources = _gemini_context(fallback.guides, tamil_names, settings)
+    if {guide.slug for guide, _ in sources.values()} != expected_slugs:
+        return fallback
+
+    result = await synthesize(
+        settings=settings,
+        api_key=api_key,
+        question=request.message,
+        context_json=context_json,
+    )
+    if result is None:
+        return fallback
+    if result.status == "insufficient_evidence" and not result.source_ids:
+        return BuddyResponse(
+            message=CATALOG_GAP,
+            guides=[guide.model_copy(update={"sections": []}) for guide in fallback.guides],
+        )
+
+    cited_ids = set(result.source_ids)
+    if result.status != "answered" or not cited_ids or cited_ids - sources.keys():
+        logger.info("Gemini returned invalid source references; using the catalog answer")
+        return fallback
+    cited: dict[str, list[BuddySection]] = {}
+    for source_id, (guide, section) in sources.items():
+        if source_id in cited_ids:
+            cited.setdefault(guide.slug, []).append(section)
+    if cited.keys() != expected_slugs:
+        logger.info("Gemini omitted a destination reference; using the catalog answer")
+        return fallback
+
+    return BuddyResponse(
+        message=result.message,
+        guides=[
+            guide.model_copy(update={"sections": cited[guide.slug]}) for guide in fallback.guides
+        ],
+    )

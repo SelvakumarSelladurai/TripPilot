@@ -80,7 +80,7 @@ test('navigates through collections, prompts, About, Buddy and custom 404 pages'
 
   await nav.getByRole('link', { name: 'AI Travel Buddy' }).click()
   await expect(page.getByRole('heading', { name: 'AI Travel Buddy', level: 1 })).toBeVisible()
-  await expect(page.getByText('Coming soon')).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Your question' })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('heading', { name: 'AI Travel Buddy', level: 1 })).toBeVisible()
 
