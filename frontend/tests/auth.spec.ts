@@ -11,8 +11,8 @@ test('registers, preserves the session across reload, signs out, and signs back 
   expect((await page.request.get('/api/auth/me')).status()).toBe(401)
 
   await page.getByRole('link', { name: 'Create an account' }).click()
-  await page.getByLabel('Username').fill(username)
-  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByLabel('Username').pressSequentially(username)
+  await page.getByLabel('Password', { exact: true }).pressSequentially(password)
   await page.getByRole('button', { name: 'Create an account' }).click()
   await expect(page).toHaveURL(/\/account$/)
   await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible()

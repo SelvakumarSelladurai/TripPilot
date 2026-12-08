@@ -7,8 +7,6 @@ import { usePageTitle } from '@/hooks/usePageTitle'
 
 import '@/features/buddy/buddy.css'
 
-const prompts = ['What should I do in Trichy?', 'Where should I eat in Kovai?', 'When should I visit Ooty?']
-
 export function BuddyPage() {
   usePageTitle('AI Travel Buddy')
 
@@ -20,7 +18,7 @@ export function BuddyPage() {
         <Link className="text-link" to="/destinations">Browse the travel guides <ArrowRight size={18} aria-hidden="true" /></Link>
         <div className="editorial-page__photo"><DestinationPhoto slug="kanyakumari" variant="detail" /></div>
       </div>
-      <BuddyChat prompts={prompts} />
+      <BuddyChat />
     </div>
   )
 }

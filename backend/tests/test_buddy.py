@@ -21,6 +21,48 @@ def catalog(monkeypatch: pytest.MonkeyPatch):
 
 
 @pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("hi", "Hi!"),
+        ("Hello Buddy 👋", "How’s your day going?"),
+        ("Hey, how are you?", "I’m doing well"),
+        ("I'm good, thanks!", "Glad to hear it!"),
+        ("What’s your name?", "TripPilot’s Travel Buddy"),
+        ("Tell me a joke!", "draw a map"),
+        ("Thanks, Buddy!", "You’re welcome!"),
+        ("Goodbye", "See you later"),
+        ("வணக்கம்!", "வணக்கம்!"),
+    ],
+)
+def test_small_talk_does_not_require_catalog_or_gemini(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, question: str, expected: str
+) -> None:
+    def unexpected(*args, **kwargs):
+        pytest.fail("A social turn should not need catalog retrieval or Gemini")
+
+    monkeypatch.setattr(buddy, "list_destinations", unexpected)
+    monkeypatch.setattr(buddy, "synthesize", unexpected)
+    response = client.post(
+        "/api/buddy/chat", json={"message": question, "previous_destination_slug": "ooty"}
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert expected in payload["message"]
+    assert payload["guides"] == []
+    assert payload["preserve_destination_context"] is True
+
+
+@pytest.mark.parametrize(
+    "question", ["Where should I go in Tamil Nadu?", "Can you help me plan a trip?"]
+)
+def test_general_trip_planning_asks_about_interests(client: TestClient, catalog, question) -> None:
+    payload = client.post("/api/buddy/chat", json={"message": question}).json()
+    assert "How much time do you have" in payload["message"]
+    assert payload["guides"] == []
+    assert "preserve_destination_context" not in payload
+
+
+@pytest.mark.parametrize(
     ("name", "slug"),
     [
         ("tRiChY", "tiruchirappalli"),
@@ -79,6 +121,13 @@ def test_only_carries_context_for_topic_only_questions(
         assert guide["sections"][0]["items"] == catalog["ooty"].highlights.local_food[:3]
     else:
         assert not payload["guides"]
+    assert "preserve_destination_context" not in payload
+
+
+def test_travel_question_with_greeting_still_retrieves_guide(client: TestClient, catalog) -> None:
+    response = client.post("/api/buddy/chat", json={"message": "Hi! What should I do in Trichy?"})
+    assert response.status_code == 200
+    assert response.json()["guides"][0]["slug"] == "tiruchirappalli"
 
 
 def test_unsupported_topic_returns_guide_without_inventing_an_answer(

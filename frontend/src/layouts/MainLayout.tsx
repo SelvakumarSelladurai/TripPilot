@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router'
 
 import { BrandLogo } from '@/components/BrandLogo'
+import { BuddyWidget } from '@/features/buddy/BuddyWidget'
 
 const navigation = [
   { to: '/', label: 'Home' },
@@ -82,6 +83,7 @@ export function MainLayout() {
           <small>© {new Date().getFullYear()} TripPilot</small>
         </div>
       </footer>
+      <BuddyWidget />
       <ScrollRestoration />
     </div>
   )
