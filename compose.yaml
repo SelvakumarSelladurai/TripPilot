@@ -1,0 +1,59 @@
+# TripPilot local / single-host stack.
+#   cp .env.example .env   # then set POSTGRES_PASSWORD
+#   docker compose up -d --build
+# Only the frontend (Nginx) is published; it serves the SPA and proxies /api/ to the backend.
+
+name: trippilot
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-trippilot}
+      POSTGRES_USER: ${POSTGRES_USER:-trippilot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # Not published to the host by default. For local tools, add to compose.override.yaml:
+    #   ports: ["127.0.0.1:5432:5432"]
+
+  backend:
+    build:
+      context: ./backend
+    image: trippilot-backend
+    restart: unless-stopped
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      ENABLE_API_DOCS: ${ENABLE_API_DOCS:-true}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-trippilot}
+      POSTGRES_USER: ${POSTGRES_USER:-trippilot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    depends_on:
+      db:
+        condition: service_healthy
+    expose:
+      - "8000"
+
+  frontend:
+    build:
+      context: ./frontend
+    image: trippilot-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:80"
+
+volumes:
+  pgdata:

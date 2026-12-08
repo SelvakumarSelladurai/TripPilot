@@ -1,0 +1,5 @@
+# Development and test tooling (not installed in the production image).
+-r requirements.txt
+pytest>=8.3
+httpx2>=2.18  # HTTP client used by FastAPI's TestClient
+ruff>=0.8

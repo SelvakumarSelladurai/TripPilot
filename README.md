@@ -1,8 +1,8 @@
 # TripPilot — AI Travel Companion
 
-TripPilot helps visitors explore Tamil Nadu through destination discovery and an AI-powered travel
-chatbot. This repository is at **Phase 1: project foundation** — the frontend, API, database and
-infrastructure are wired together; product features come next.
+TripPilot helps visitors explore Tamil Nadu. **Phases 1–4** provide a searchable travel site
+with 15 destination guides, English and Tamil place names, and photography. The AI Travel
+Buddy page previews the planned travel chatbot.
 
 | Layer          | Stack                                                                   |
 | -------------- | ----------------------------------------------------------------------- |
@@ -36,8 +36,11 @@ docker compose up -d --build
 | URL                                    | What                                       |
 | -------------------------------------- | ------------------------------------------ |
 | http://localhost:8080                  | Web app                                    |
+| http://localhost:8080/destinations     | Search and browse the destination catalog |
+| http://localhost:8080/buddy            | AI Travel Buddy preview                   |
 | http://localhost:8080/api/health       | Health report incl. database (503 if down) |
 | http://localhost:8080/api/health/live  | Liveness only (no dependencies)            |
+| http://localhost:8080/api/destinations | Destination list and search               |
 | http://localhost:8080/api/docs         | Swagger UI (`ENABLE_API_DOCS=true`)        |
 | http://localhost:8080/api/openapi.json | OpenAPI schema                             |
 
@@ -49,6 +52,57 @@ docker compose logs -f backend        # follow API logs
 docker compose exec db psql -U trippilot trippilot
 docker compose down                   # stop (add -v to also delete the database volume)
 ```
+
+## Destination API
+
+| Endpoint | Returns |
+| --- | --- |
+| `GET /api/destinations` | All destinations in English-name order |
+| `GET /api/destinations?q=Kovai` | Matching destinations, or `[]` when there are no matches |
+| `GET /api/destinations/coimbatore` | One destination by canonical slug, or HTTP 404 |
+
+Each entry includes the English and Tamil names, slug, district, description, best time to visit,
+aliases and seven highlight lists covering attractions, food, temples and heritage, shopping,
+festivals, experiences and travel tips.
+
+Search matches literal substrings of the English name, Tamil name, slug or aliases. It ignores
+case and normalizes surrounding and repeated whitespace. For example, `q=Kovai` finds
+Coimbatore and `q=Cape%20Comorin` finds Kanyakumari. Search terms must contain non-whitespace
+text, have at most 100 characters and contain no NUL characters. Slugs use lowercase ASCII letters
+and digits, optionally separated by single hyphens, and have at most 100 characters. Invalid input
+returns HTTP 422. A database connection failure returns HTTP 503.
+
+## Database migrations and catalog
+
+On startup, the backend runs the SQL files in `backend/app/db/migrations/` in filename order.
+`schema_migrations` records each applied filename, SHA-256 checksum and timestamp. Add new
+numbered files for future schema changes and keep applied files immutable.
+
+The schema stores one row per destination in `destinations`, alternate names in
+`destination_aliases` and ordered entries in `destination_highlights`. Slugs and normalized
+aliases are unique. Foreign keys cascade on destination deletion, and PostgreSQL enforces
+highlight categories, positive positions and uniqueness within each category.
+
+Migrations and catalog seeding share a transaction protected by a PostgreSQL advisory lock.
+Startup upserts bundled destinations by slug and refreshes their aliases and highlights from
+[destinations.json](backend/app/data/destinations.json). To update a bundled destination, edit
+that file. Removing or renaming an existing slug also requires a migration to update or remove
+the existing row. If PostgreSQL is unreachable at startup, the app can still serve liveness and
+the next destination request retries initialization.
+
+The catalog adapts the destination JSON and travel notes from the original Tamil Nadu Travel
+Buddy repository at revision `c8b8fd7`. The bundled notice preserves its MIT attribution.
+[Catalog notice](backend/app/data/NOTICE.txt)
+
+Selected heritage and festival details were checked against UNESCO and government tourism or
+municipal sources. [Great Living Chola Temples](https://whc.unesco.org/en/list/250/),
+[Mahabalipuram monuments](https://whc.unesco.org/en/list/249/),
+[Mountain Railways of India](https://whc.unesco.org/en/list/944/),
+[Thyagaraja Aradhana](https://utsav.gov.in/view-event/thiruvaiyaru-thiyagaraja-aradhana-thanjavur-1),
+[Kumari Amman Temple](https://www.incredibleindia.gov.in/en/tamil-nadu/kanniyakumari/kumari-amman-temple),
+[Kanchipuram temple festivals](https://www.tnurbantree.tn.gov.in/kancheepuram/places-of-interest/),
+[Rameswaram festivals](https://www.tnurbantree.tn.gov.in/rameswaram/events-and-festivals/),
+[Yercaud Summer Festival](https://www.incredibleindia.gov.in/en/festivals-and-events/tamil-nadu/yercaud-flower-festival)
 
 ## Local development (without Docker for the app)
 
@@ -79,6 +133,18 @@ npm install
 npm run dev                              # http://localhost:5173, proxies /api → :8000
 ```
 
+## Frontend and photography
+
+`frontend/src/index.css` defines the ivory and forest-green palette, typography, spacing and
+layout tokens. Fraunces, DM Sans and Noto Sans Tamil are served locally. Destination data comes
+from the API and is cached with Redux Toolkit Query. Search and collection selections live in
+the URL, so results can be bookmarked or reloaded.
+
+The homepage and destination guides use photographs licensed through Wikimedia Commons or
+released into the public domain. The images are resized and encoded as WebP. The About page
+shows each source, author and license, including for resized copies under share-alike terms.
+[Photography credits manifest](frontend/src/assets/photos/credits.json)
+
 ## Quality checks
 
 ```bash
@@ -87,6 +153,8 @@ cd frontend
 npm run lint          # ESLint (typescript-eslint, react-hooks, react-refresh)
 npm run typecheck     # tsc -b
 npm run build         # typecheck + production build
+npx playwright install chromium
+npm test              # run browser tests against the running Compose stack
 
 # Backend
 cd backend
@@ -94,7 +162,12 @@ ruff check . && ruff format --check .
 pytest                # unit tests; integration tests auto-skip without PostgreSQL
 ```
 
-Run the whole backend suite, including database integration tests, against the Compose database:
+Playwright uses `http://127.0.0.1:8080` by default. Set `TRIPPILOT_TEST_URL` to test another
+origin or `PLAYWRIGHT_CHANNEL=chrome` to use an installed Google Chrome.
+
+Run the whole backend suite, including database integration tests, against the Compose database.
+Destination integration tests create and drop an isolated schema, so the test role needs permission
+to create schemas in the configured database.
 
 ```bash
 docker compose run --rm --no-deps --user root -v "$PWD/backend:/src" -w /src backend \
@@ -140,9 +213,10 @@ trippilot/
 │   ├── app/
 │   │   ├── api/         routers (routes/) and dependencies
 │   │   ├── core/        settings and logging
-│   │   ├── db/          connection pool and checks
+│   │   ├── data/        bundled destination catalog and attribution
+│   │   ├── db/          pool, versioned SQL migrations and seeding
 │   │   ├── models/      domain models (Phase 2+)
-│   │   ├── repositories/ data access (Phase 2+)
+│   │   ├── repositories/ data access
 │   │   ├── schemas/     Pydantic request/response models
 │   │   ├── services/    business logic
 │   │   └── main.py      app factory
@@ -155,6 +229,8 @@ trippilot/
 ## Roadmap
 
 - **Phase 1** — project foundation ✅
-- Destination discovery (data model, migrations, API, UI)
+- **Phase 2** — PostgreSQL schema and migrations ✅
+- **Phase 3** — destination catalog, seeding and search API ✅
+- **Phase 4** — destination discovery site and design system ✅
 - AI travel chatbot (Gemini + RAG over destination content)
 - Authentication

@@ -1,0 +1,10 @@
+# Each service builds from its own directory (see compose.yaml), which has its own
+# .dockerignore. This file guards any build that uses the repository root as context.
+.git
+.env
+.env.*
+**/.venv
+**/node_modules
+**/dist
+**/__pycache__
+.idea

@@ -1,0 +1,80 @@
+# CLAUDE.md
+
+Guidance for AI coding agents working in this repository.
+
+## Project
+
+TripPilot — AI Travel Companion for exploring Tamil Nadu. Monorepo with `frontend/` (React SPA)
+and `backend/` (FastAPI), run together by `compose.yaml` (db → backend → frontend/Nginx).
+**Phases 1–4** provide the project foundation, PostgreSQL migrations, destination API, and
+destination discovery site. The AI Travel Buddy page is a placeholder for the planned
+chatbot. Authentication and Gemini/RAG are planned.
+
+## Commands
+
+```bash
+# Full stack
+docker compose up -d --build          # app on http://localhost:8080, API docs at /api/docs
+docker compose ps                     # all three services should be (healthy)
+
+# Frontend (cd frontend)
+npm run lint && npm run typecheck && npm run build
+npm test                             # Playwright against the Compose stack on :8080
+npm run dev                           # Vite on :5173, proxies /api → localhost:8000
+
+# Backend (cd backend; venv at backend/.venv)
+.venv/bin/ruff check . && .venv/bin/ruff format --check .
+.venv/bin/pytest                      # integration tests skip without PostgreSQL
+```
+
+Run every check above before calling a change done; never report a check as passing without
+running it.
+
+## Conventions
+
+### Backend
+- Layering: `api/routes` (HTTP only) → `services` (logic) → `repositories` (SQL) → `db`.
+  Routes stay thin; no SQL in routes or services.
+- Every router is registered in `app/api/router.py` and served under `/api` (Nginx routes by
+  that prefix — don't add routes outside it).
+- Configuration only through `app/core/config.py` `Settings`. Read it via the `SettingsDep`
+  dependency (which uses `app.state.settings`), not by calling `get_settings()` in routes.
+  Secrets are `SecretStr`.
+- Database: psycopg 3 with a pool (`app/db/database.py`), accessed via `DatabaseDep`. Use
+  parameterised queries only (`conn.execute(sql, params)`), never string formatting.
+- Put schema changes in new numbered SQL files under `app/db/migrations/`. Keep applied files
+  immutable. The startup transaction applies migrations, records checksums and seeds the catalog
+  while holding a PostgreSQL advisory lock.
+- Update bundled content in `app/data/destinations.json`. Startup matches records by canonical
+  slug and refreshes aliases and highlights for those records. Renaming or removing a bundled
+  slug requires a migration for existing databases.
+- `GET /api/destinations` lists the catalog and accepts optional `q` for case-insensitive,
+  whitespace-normalized name, slug and alias search. `GET /api/destinations/{slug}` fetches one
+  record by canonical slug. Maintain the OpenAPI metadata in the destination router.
+- Request/response bodies are Pydantic models in `app/schemas/`.
+- Tests build the app with `create_app(settings=..., database=FakeDatabase())`; mark tests that
+  need PostgreSQL with `@pytest.mark.integration`. Destination integration tests use a disposable
+  schema and require permission to create schemas.
+- Python 3.12, ruff for lint + format (line length 100).
+
+### Frontend
+- Feature code goes in `src/features/<feature>/` (slice + feature components). Register
+  reducers in `src/app/store.ts`; use `useAppDispatch`/`useAppSelector` from `@/hooks/store`.
+- All HTTP goes through `src/services/apiClient.ts` (relative `/api` base); one service module
+  per backend area. Keep API types in `src/types/` in sync with `backend/app/schemas/`.
+- Routes are declared in `src/app/router.tsx` (React Router, data router). Page components live
+  in `src/pages/`, shells in `src/layouts/`.
+- Destination queries use Redux Toolkit Query with `destinationService.ts` and the shared API
+  client. Keep search and collection selections in the URL. Use API data for destination content.
+- Keep photo author, source and license details in `src/assets/photos/credits.json`. The About
+  page renders this manifest.
+- Styling: Tailwind CSS v4 (CSS-first config in `src/index.css`, brand colours `brand-*`,
+  `saffron-*`). Import with the `@/` alias.
+- TypeScript is pinned to ~6.0 because typescript-eslint doesn't support TS 7 yet.
+
+## Rules
+- Never commit secrets. `.env` is git-ignored; add new variables to `.env.example` with a
+  placeholder and to `Settings`.
+- Don't publish the backend or database ports in `compose.yaml`; local overrides go in the
+  git-ignored `compose.override.yaml`.
+- Reference repositories (Gradworthy and Tamil Nadu Travel Buddy) are read-only.
