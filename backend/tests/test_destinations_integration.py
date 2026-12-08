@@ -227,3 +227,21 @@ def test_postgresql_enforces_catalog_constraints(catalog_client: TestClient) -> 
             "SELECT count(*) FROM destination_highlights WHERE destination_id = %s",
             (destination_id,),
         ).fetchone() == (0,)
+
+
+def test_buddy_reads_guide_from_postgresql(catalog_client: TestClient) -> None:
+    detail = catalog_client.get("/api/destinations/tiruchirappalli").json()
+    response = catalog_client.post("/api/buddy/chat", json={"message": "Temples in Trichy?"})
+    assert response.status_code == 200
+    assert response.json()["guides"] == [
+        {
+            "slug": "tiruchirappalli",
+            "name": detail["name_en"],
+            "sections": [
+                {
+                    "title": "Temples and heritage",
+                    "items": detail["highlights"]["temples_and_heritage"][:3],
+                }
+            ],
+        }
+    ]

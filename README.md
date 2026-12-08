@@ -1,8 +1,8 @@
 # TripPilot — AI Travel Companion
 
-TripPilot helps visitors explore Tamil Nadu. **Phases 1–4** provide a searchable travel site
-with 15 destination guides, English and Tamil place names, and photography. The AI Travel
-Buddy page previews the planned travel chatbot.
+TripPilot helps visitors explore Tamil Nadu. **Phases 1–5** provide a searchable travel site
+with 15 destination guides, English and Tamil place names, photography, and a catalog-backed
+Travel Buddy.
 
 | Layer          | Stack                                                                   |
 | -------------- | ----------------------------------------------------------------------- |
@@ -37,7 +37,7 @@ docker compose up -d --build
 | -------------------------------------- | ------------------------------------------ |
 | http://localhost:8080                  | Web app                                    |
 | http://localhost:8080/destinations     | Search and browse the destination catalog |
-| http://localhost:8080/buddy            | AI Travel Buddy preview                   |
+| http://localhost:8080/buddy            | Catalog-backed travel chat                |
 | http://localhost:8080/api/health       | Health report incl. database (503 if down) |
 | http://localhost:8080/api/health/live  | Liveness only (no dependencies)            |
 | http://localhost:8080/api/destinations | Destination list and search               |
@@ -71,6 +71,19 @@ Coimbatore and `q=Cape%20Comorin` finds Kanyakumari. Search terms must contain n
 text, have at most 100 characters and contain no NUL characters. Slugs use lowercase ASCII letters
 and digits, optionally separated by single hyphens, and have at most 100 characters. Invalid input
 returns HTTP 422. A database connection failure returns HTTP 503.
+
+## AI Travel Buddy
+
+`POST /api/buddy/chat` accepts a JSON body with a `message` of up to 500 characters.
+For example, `{"message":"What should I do in Trichy?"}` returns a short answer and guide
+references keyed by canonical destination slug. The `/buddy` page links those references to
+the destination guides. It sends `previous_destination_slug` for a short follow-up such as
+“What about food?” after an answer about a single destination.
+
+Buddy matches destination names and aliases in the PostgreSQL catalog and selects relevant guide
+sections. A question outside the catalog gets a clarification or a link to the relevant guide.
+The chat uses catalog rules and runs without model credentials. Conversation history lives in
+the open Buddy page.
 
 ## Database migrations and catalog
 
@@ -232,5 +245,6 @@ trippilot/
 - **Phase 2** — PostgreSQL schema and migrations ✅
 - **Phase 3** — destination catalog, seeding and search API ✅
 - **Phase 4** — destination discovery site and design system ✅
-- AI travel chatbot (Gemini + RAG over destination content)
+- **Phase 5** — catalog-backed AI Travel Buddy ✅
+- Gemini and retrieval-augmented generation over destination content
 - Authentication
