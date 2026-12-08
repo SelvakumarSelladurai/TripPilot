@@ -8,6 +8,7 @@ const navigation = [
   { to: '/', label: 'Home' },
   { to: '/destinations', label: 'Destinations' },
   { to: '/about', label: 'About' },
+  { to: '/account', label: 'Account' },
 ]
 
 function SiteHeader() {

@@ -2,9 +2,10 @@
 
 from fastapi import APIRouter
 
-from app.api.routes import buddy, destinations, health
+from app.api.routes import auth, buddy, destinations, health
 
 api_router = APIRouter()
 api_router.include_router(health.router)
 api_router.include_router(destinations.router)
 api_router.include_router(buddy.router)
+api_router.include_router(auth.router)

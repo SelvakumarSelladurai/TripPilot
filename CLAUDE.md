@@ -6,9 +6,9 @@ Guidance for AI coding agents working in this repository.
 
 TripPilot — AI Travel Companion for exploring Tamil Nadu. Monorepo with `frontend/` (React SPA)
 and `backend/` (FastAPI), run together by `compose.yaml` (db → backend → frontend/Nginx).
-**Phases 1–5** provide the project foundation, PostgreSQL migrations, destination API,
-destination discovery site, and catalog-backed Travel Buddy. Authentication and Gemini/RAG
-are planned.
+**Phases 1–7** provide the project foundation, PostgreSQL migrations, destination API,
+destination discovery site, catalog-backed Travel Buddy with optional Gemini synthesis,
+and username accounts with PostgreSQL-backed sessions.
 
 ## Commands
 
@@ -53,6 +53,8 @@ running it.
   record by canonical slug. Maintain the OpenAPI metadata in the destination router.
 - `POST /api/buddy/chat` answers from the existing destination service. Keep alias matching
   and topic selection in `app/services/buddy.py`, and return canonical slugs for guide links.
+- Account session cookies are HTTP-only and scoped to the API. Keep the catalog and Buddy
+  available to guests.
 - Request/response bodies are Pydantic models in `app/schemas/`.
 - Tests build the app with `create_app(settings=..., database=FakeDatabase())`; mark tests that
   need PostgreSQL with `@pytest.mark.integration`. Destination integration tests use a disposable
