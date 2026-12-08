@@ -48,7 +48,9 @@ def database() -> Iterator[Database]:
 
 @pytest.fixture
 def settings() -> Settings:
-    return Settings(_env_file=None, environment="test", postgres_password="unused")
+    return Settings(
+        _env_file=None, environment="test", postgres_password="unused", buddy_gemini_enabled=False
+    )
 
 
 @pytest.fixture

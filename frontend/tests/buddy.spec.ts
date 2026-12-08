@@ -49,3 +49,29 @@ test('keeps the question and supports retry after an API failure', async ({ page
   await expect(conversation.getByRole('link', { name: 'Chennai guide' })).toHaveCount(1)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
 })
+
+test('shows a synthesized answer with its catalog evidence after keyboard submission', async ({ page }) => {
+  await page.route('**/api/buddy/chat', (route) => route.fulfill({
+    json: {
+      message: 'Start at Rockfort Temple for a view across Tiruchirappalli.',
+      guides: [{
+        slug: 'tiruchirappalli',
+        name: 'Tiruchirappalli',
+        sections: [{ title: 'Local experiences', items: ['Climb Rockfort for a city view'] }],
+      }],
+    },
+  }))
+  await page.goto('/buddy')
+  const question = page.getByRole('textbox', { name: 'Your question' })
+  const send = page.getByRole('button', { name: 'Send question' })
+  await question.fill('What experiences should I try in Trichy?')
+  await question.press('Tab')
+  await expect(send).toBeFocused()
+  await send.press('Enter')
+
+  const conversation = page.getByRole('log', { name: 'Conversation' })
+  await expect(conversation).toContainText('Start at Rockfort Temple for a view across Tiruchirappalli.')
+  await expect(conversation.getByRole('heading', { name: 'Local experiences' })).toBeVisible()
+  await expect(conversation.getByRole('link', { name: 'Tiruchirappalli guide' }))
+    .toHaveAttribute('href', '/destinations/tiruchirappalli')
+})

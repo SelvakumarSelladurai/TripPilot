@@ -1,8 +1,8 @@
 # TripPilot — AI Travel Companion
 
-TripPilot helps visitors explore Tamil Nadu. **Phases 1–5** provide a searchable travel site
-with 15 destination guides, English and Tamil place names, photography, and a catalog-backed
-Travel Buddy.
+TripPilot helps visitors explore Tamil Nadu. It provides 15 searchable destination guides,
+English and Tamil place names, photography, and a catalog-backed Travel Buddy with optional
+Gemini synthesis.
 
 | Layer          | Stack                                                                   |
 | -------------- | ----------------------------------------------------------------------- |
@@ -10,7 +10,7 @@ Travel Buddy.
 | Backend        | Python 3.12, FastAPI, Pydantic (v2 + pydantic-settings), Uvicorn        |
 | Database       | PostgreSQL 17 via psycopg 3 (connection pool)                           |
 | Infrastructure | Docker Compose, Nginx (SPA hosting + `/api` reverse proxy)              |
-| Planned        | Google Gemini with retrieval-augmented generation (RAG)                 |
+| AI             | Google Gen AI SDK and PostgreSQL catalog retrieval                      |
 
 ## Architecture
 
@@ -80,10 +80,29 @@ references keyed by canonical destination slug. The `/buddy` page links those re
 the destination guides. It sends `previous_destination_slug` for a short follow-up such as
 “What about food?” after an answer about a single destination.
 
-Buddy matches destination names and aliases in the PostgreSQL catalog and selects relevant guide
-sections. A question outside the catalog gets a clarification or a link to the relevant guide.
-The chat uses catalog rules and runs without model credentials. Conversation history lives in
-the open Buddy page.
+The response includes `message` and `guides`. Each guide has a canonical `slug`, a `name`, and
+`sections` containing `title` and `items`. Guide links point to `/destinations/{slug}`.
+
+Buddy reads the 15-destination catalog from PostgreSQL, matches English and Tamil names and aliases,
+then selects sections by topic. A short topic-only follow-up can reuse the previous destination.
+For a comparison, Buddy gives each matched destination a turn when filling the model context.
+
+With Gemini enabled, the backend sends the current question and bounded guide excerpts to the Gemini
+Developer API using the Google Gen AI SDK. It validates the structured JSON and the model’s section
+references. Guide names, slugs, and displayed source sections come from the retrieved catalog.
+Clear evidence gaps get a clarification or a catalog-gap message. Suggested visiting seasons
+describe typical travel conditions. Live weather, ticket prices, and opening hours require current
+information from elsewhere.
+
+The rules-based answer is used when Gemini is disabled or has no key, the context limits cannot
+cover the destinations, or the model call fails, times out, is rate-limited, or returns invalid
+output. The app starts without credentials. Conversation history lives in the open Buddy page.
+
+To enable Gemini, set `BUDDY_GEMINI_ENABLED=true` and add `GEMINI_API_KEY` to the git-ignored
+`.env` used by Compose (or the backend environment for local development), then run
+`docker compose up -d backend` to apply environment changes to an existing build. The key is passed
+only to the backend. TripPilot logs fallback reasons without the key, question, or provider output.
+[Google Gen AI SDK structured JSON](https://googleapis.github.io/python-genai/#json-response-schema)
 
 ## Database migrations and catalog
 
@@ -203,6 +222,12 @@ backend loads them through `app/core/config.py` (`Settings`). Secrets never go i
 | `POSTGRES_DB` / `POSTGRES_USER`                | `trippilot`    |                                    |
 | `POSTGRES_PASSWORD`                            | —              | **Required**                       |
 | `POSTGRES_HOST` / `POSTGRES_PORT`              | `localhost`/`5432` | Compose overrides host to `db` |
+| `BUDDY_GEMINI_ENABLED`                         | `false`        | Enable Gemini synthesis |
+| `GEMINI_API_KEY`                               | _(empty)_      | Backend-only Gemini Developer API key |
+| `BUDDY_GEMINI_MODEL`                           | `gemini-3.5-flash-lite` | Gemini model with structured output support |
+| `BUDDY_GEMINI_TIMEOUT_SECONDS`                 | `8`            | Request deadline, up to 30 seconds |
+| `BUDDY_GEMINI_MAX_CONTEXT_SECTIONS`            | `12`           | Maximum catalog excerpts per request |
+| `BUDDY_GEMINI_MAX_CONTEXT_CHARS`               | `6000`         | Maximum characters of serialized catalog excerpts |
 
 ## Project structure
 
@@ -246,5 +271,5 @@ trippilot/
 - **Phase 3** — destination catalog, seeding and search API ✅
 - **Phase 4** — destination discovery site and design system ✅
 - **Phase 5** — catalog-backed AI Travel Buddy ✅
-- Gemini and retrieval-augmented generation over destination content
+- **Phase 6** — Gemini and retrieval-augmented generation over destination content ✅
 - Authentication

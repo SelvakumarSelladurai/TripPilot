@@ -1,5 +1,6 @@
-"""Exercise the real startup and destination APIs in a disposable PostgreSQL schema."""
+"""Exercise the real startup and catalog-backed APIs in a disposable PostgreSQL schema."""
 
+import json
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -8,11 +9,14 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 from psycopg import OperationalError, errors, sql
+from pydantic import SecretStr
 
 from app.core.config import Settings
 from app.db import migrate, seed
 from app.db.database import Database
 from app.main import create_app
+from app.services import buddy
+from app.services.buddy_gemini import GeminiAnswer
 from tests.test_destinations import EXPECTED_SLUGS
 
 pytestmark = pytest.mark.integration
@@ -26,7 +30,9 @@ def catalog_settings(database: Database) -> Iterator[Settings]:
     try:
         with pytest.MonkeyPatch.context() as patch:
             patch.setenv("PGOPTIONS", f"-c search_path={schema}")
-            yield Settings(environment="test", db_connect_timeout_seconds=2)
+            yield Settings(
+                environment="test", db_connect_timeout_seconds=2, buddy_gemini_enabled=False
+            )
     finally:
         with database.connection() as conn:
             conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
@@ -245,3 +251,33 @@ def test_buddy_reads_guide_from_postgresql(catalog_client: TestClient) -> None:
             ],
         }
     ]
+
+
+def test_buddy_retrieves_postgresql_sections_before_synthesis(
+    catalog_client: TestClient, catalog_settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    detail = catalog_client.get("/api/destinations/tiruchirappalli").json()
+    monkeypatch.setattr(catalog_settings, "buddy_gemini_enabled", True)
+    monkeypatch.setattr(catalog_settings, "gemini_api_key", SecretStr("mock-key"))
+
+    async def synthesize(**kwargs) -> GeminiAnswer:
+        assert json.loads(kwargs["context_json"]) == [
+            {
+                "id": 1,
+                "slug": detail["slug"],
+                "name_en": detail["name_en"],
+                "name_ta": detail["name_ta"],
+                "title": "Local food",
+                "items": detail["highlights"]["local_food"][:3],
+            }
+        ]
+        return GeminiAnswer(status="answered", message="Try temple prasadam.", source_ids=[1])
+
+    monkeypatch.setattr(buddy, "synthesize", synthesize)
+    response = catalog_client.post(
+        "/api/buddy/chat",
+        json={"message": "What about food?", "previous_destination_slug": detail["slug"]},
+    )
+    assert response.status_code == 200
+    assert response.json()["message"] == "Try temple prasadam."
+    assert response.json()["guides"][0]["slug"] == detail["slug"]
