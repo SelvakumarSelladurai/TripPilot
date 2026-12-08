@@ -37,9 +37,17 @@ export const router = createBrowserRouter([
   {
     path: '/',
     element: <MainLayout />,
+    loader: ({ request }) => ({ account: getCurrentAccount(request.signal).catch(() => null) }),
     errorElement: <RouteErrorPage />,
     children: [
-      { index: true, element: <HomePage /> },
+      {
+        index: true,
+        element: <HomePage />,
+        async loader({ request }) {
+          return await getCurrentAccount(request.signal) ? null : redirect('/login')
+        },
+        hydrateFallbackElement: <p className="container section-space" role="status">Checking your session…</p>,
+      },
       { path: 'destinations', element: <DestinationsPage /> },
       { path: 'destinations/:slug', element: <DestinationDetailPage /> },
       { path: 'about', element: <AboutPage /> },

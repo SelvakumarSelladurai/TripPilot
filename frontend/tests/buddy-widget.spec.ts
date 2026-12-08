@@ -45,7 +45,7 @@ test('opens over the catalog and keeps the conversation across closing and navig
 test('fits mobile, supports multiline input, and retries in the panel', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await page.route('**/api/buddy/chat', (route) => route.fulfill({ status: 503 }), { times: 1 })
-  await page.goto('/')
+  await page.goto('/destinations')
   await page.getByRole('button', { name: 'Open Travel Buddy' }).click()
   const panel = page.getByRole('dialog', { name: 'AI Travel Buddy' })
   const input = panel.getByRole('textbox', { name: 'Your question' })
@@ -77,7 +77,7 @@ test('shows thinking dots while waiting and respects reduced motion', async ({ p
     await route.fulfill({ json: { message: 'Try the temple prasadam.', guides: [] } })
   })
 
-  await page.goto('/')
+  await page.goto('/destinations')
   await page.getByRole('button', { name: 'Open Travel Buddy' }).click()
   const panel = page.getByRole('dialog', { name: 'AI Travel Buddy' })
   const input = panel.getByRole('textbox', { name: 'Your question' })

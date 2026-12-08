@@ -1,6 +1,4 @@
-import { ArrowLeft } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Link } from 'react-router'
 
 import { BrandLogo } from '@/components/BrandLogo'
 import { DestinationPhoto } from '@/features/destinations/DestinationPhoto'
@@ -15,8 +13,7 @@ export function AuthLayout({ children, animatedShowcase = false }: {
   return (
     <div className="auth-shell">
       <header className="container auth-header">
-        <Link to="/" aria-label="TripPilot home"><BrandLogo /></Link>
-        <Link className="auth-home-link" to="/"><ArrowLeft size={16} aria-hidden="true" /> Back to home</Link>
+        <BrandLogo />
       </header>
       <main className={`container auth-layout${animatedShowcase ? ' auth-layout--animated' : ''}`}>
         <section className="auth-panel" aria-labelledby="auth-title">{children}</section>

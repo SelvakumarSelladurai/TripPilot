@@ -6,9 +6,9 @@ test('registers, preserves the session across reload, signs out, and signs back 
   const username = `traveler_${randomUUID().slice(0, 8)}`
   const password = 'playwright test-only passphrase'
 
-  await page.goto('/account')
+  await page.goto('/')
   await expect(page).toHaveURL(/\/login$/)
-  await expect(page.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/')
+  await expect(page.getByRole('link', { name: 'Back to home' })).toHaveCount(0)
   await expect(page.locator('.site-header, .site-footer, .buddy-widget')).toHaveCount(0)
   expect((await page.request.get('/api/auth/me')).status()).toBe(401)
 
@@ -23,14 +23,21 @@ test('registers, preserves the session across reload, signs out, and signs back 
   await page.reload()
   await expect(page.getByText(username, { exact: true })).toBeVisible()
 
-  await page.getByRole('link', { name: 'Sign out' }).click()
+  const navigation = page.getByRole('navigation', { name: 'Main navigation' })
+  await expect(navigation.getByRole('link', { name: 'Account', exact: true })).toHaveCount(0)
+  await navigation.getByRole('link', { name: 'Home', exact: true }).click()
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('searchbox', { name: 'Search destinations' })).toBeVisible()
+  const actions = navigation.locator('.site-nav__actions')
+  await expect(actions.getByRole('link', { name: 'AI Travel Buddy' })).toBeVisible()
+  await actions.getByRole('link', { name: 'Sign out' }).click()
   await expect(page).toHaveURL(/\/sign-out$/)
   await expect(page.getByRole('heading', { name: 'Sign out' })).toBeVisible()
   await expect(page.locator('.site-header, .site-footer, .buddy-widget')).toHaveCount(0)
   await page.getByRole('link', { name: 'Cancel' }).click()
   await expect(page).toHaveURL(/\/account$/)
   expect((await page.request.get('/api/auth/me')).status()).toBe(200)
-  await page.getByRole('link', { name: 'Sign out' }).click()
+  await page.getByRole('main').getByRole('link', { name: 'Sign out' }).click()
   await page.route('**/api/auth/logout', (route) => route.fulfill({ status: 503 }), { times: 1 })
   await page.getByRole('button', { name: 'Sign out' }).click()
   await expect(page.getByRole('alert')).toContainText('Couldn’t sign out')
@@ -79,6 +86,12 @@ test('offers guest navigation on the mobile sign-in and sign-out pages', async (
   await page.getByRole('link', { name: 'Continue as a guest' }).click()
   await expect(page).toHaveURL(/\/destinations$/)
   await expect(page.getByRole('button', { name: 'Open Travel Buddy' })).toBeVisible()
+  await page.getByRole('button', { name: 'Open navigation' }).click()
+  const navigation = page.getByRole('navigation', { name: 'Main navigation' })
+  await expect(navigation.getByRole('link', { name: 'AI Travel Buddy' })).toBeVisible()
+  await expect(navigation.getByRole('link', { name: 'Sign out' })).toHaveCount(0)
+  await page.goto('/')
+  await expect(page).toHaveURL(/\/login$/)
 })
 
 test('rotates four sign-in photos and supports pausing and manual navigation', async ({ page }) => {

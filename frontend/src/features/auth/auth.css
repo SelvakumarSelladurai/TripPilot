@@ -33,35 +33,11 @@
 }
 
 .auth-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.65rem 1rem;
   padding-block: clamp(1rem, 3vw, 2rem);
 }
 
 .auth-header .wordmark {
   color: var(--color-paper);
-}
-
-.auth-home-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2.75rem;
-  color: var(--color-brand-100);
-  font-size: 0.95rem;
-  font-weight: 650;
-}
-
-.auth-home-link:hover {
-  color: var(--color-paper);
-  text-decoration: underline;
-}
-
-.auth-header a:focus-visible {
-  outline-color: var(--color-saffron-400);
 }
 
 .auth-layout {
