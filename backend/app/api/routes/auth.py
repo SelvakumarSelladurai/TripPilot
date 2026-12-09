@@ -1,55 +1,19 @@
 """Registration and cookie-backed sign-in routes."""
 
-from collections.abc import Awaitable, Callable
-from typing import Annotated
+from fastapi import APIRouter, Depends, HTTPException, Response
 
-from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, Response
-from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
-from fastapi.routing import APIRoute
-from psycopg import OperationalError
-
+from app.api.account_access import (
+    COOKIE_NAME,
+    AccountRoute,
+    CurrentAccountDep,
+    SessionCookie,
+    require_auth_header,
+)
 from app.api.deps import DatabaseDep, SettingsDep
 from app.schemas.auth import Account, Credentials, Registration
 from app.services import auth
 
-COOKIE_NAME = "trippilot_session"
-
-
-class AuthRoute(APIRoute):
-    def get_route_handler(self) -> Callable[[Request], Awaitable[Response]]:
-        handler = super().get_route_handler()
-
-        async def handle(request: Request) -> Response:
-            try:
-                response = await handler(request)
-            except RequestValidationError:
-                return JSONResponse(
-                    {"detail": "Invalid account input"},
-                    status_code=422,
-                    headers={"Cache-Control": "no-store"},
-                )
-            except OperationalError:
-                raise HTTPException(
-                    503, "Account service unavailable", headers={"Cache-Control": "no-store"}
-                ) from None
-            except HTTPException as exc:
-                exc.headers = {**(exc.headers or {}), "Cache-Control": "no-store"}
-                raise
-            response.headers["Cache-Control"] = "no-store"
-            return response
-
-        return handle
-
-
-def require_auth_header(x_trippilot_auth: Annotated[str | None, Header()] = None) -> None:
-    # Cross-origin HTML forms cannot send this header. Cross-origin fetch requires CORS approval.
-    if x_trippilot_auth != "1":
-        raise HTTPException(403, "Missing account request header")
-
-
-router = APIRouter(prefix="/auth", tags=["accounts"], route_class=AuthRoute)
-SessionCookie = Annotated[str | None, Cookie(alias=COOKIE_NAME)]
+router = APIRouter(prefix="/auth", tags=["accounts"], route_class=AccountRoute)
 
 
 @router.post("/register", status_code=201, dependencies=[Depends(require_auth_header)])
@@ -83,11 +47,8 @@ def login(
 
 
 @router.get("/me")
-def me(db: DatabaseDep, session: SessionCookie = None) -> Account:
-    username = auth.session_account(db, session)
-    if username is None:
-        raise HTTPException(401, "Sign in to access your account")
-    return Account(username=username)
+def me(account: CurrentAccountDep) -> Account:
+    return Account(username=account.username)
 
 
 @router.post("/logout", status_code=204, dependencies=[Depends(require_auth_header)])

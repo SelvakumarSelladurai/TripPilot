@@ -1,0 +1,78 @@
+import { randomUUID } from 'node:crypto'
+
+import { expect, test } from '@playwright/test'
+
+import { accountRequest } from './accountRequests'
+
+test('keeps trips private until shared and revokes guest access when turned off', async ({ page, context, browser }) => {
+  const credentials = { username: `sharing_${randomUUID().slice(0, 8)}`, password: 'playwright test-only passphrase' }
+  const headers = { 'X-TripPilot-Auth': '1' }
+  expect(await accountRequest(async () => (await page.request.post('/api/auth/register', {
+    data: credentials, headers,
+  })).status())).toBe(201)
+  expect(await accountRequest(async () => (await page.request.post('/api/auth/login', {
+    data: credentials, headers,
+  })).status())).toBe(200)
+
+  const created = await page.request.post('/api/trips', {
+    data: { title: 'A weekend away', day_count: 2, days: [['ooty'], ['kochi']] }, headers,
+  })
+  expect(created.status()).toBe(201)
+  const tripId: string = (await created.json()).id
+  await page.goto('/trips/' + tripId)
+  await expect(page.getByRole('heading', { name: 'A weekend away' })).toBeVisible()
+  await page.getByRole('link', { name: 'Print view' }).click()
+  await expect(page.getByRole('link', { name: 'Kochi', exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Back to trip' }).click()
+
+  const sharing = page.getByRole('region', { name: 'Share trip' })
+  await expect(sharing.getByText('This trip is private.')).toBeVisible()
+  await expect(sharing.getByRole('textbox', { name: 'Share link' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Share trip', exact: true }).click()
+  await sharing.getByRole('button', { name: 'Create share link' }).click()
+  const field = sharing.getByRole('textbox', { name: 'Share link' })
+  await expect(field).toHaveValue(/\/shared-trip#[A-Za-z0-9_-]{43}$/)
+  const url = await field.inputValue()
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await sharing.getByRole('button', { name: 'Copy link' }).click()
+  await expect(sharing.getByText('Link copied.')).toBeVisible()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url)
+
+  const popupPromise = page.waitForEvent('popup')
+  await sharing.getByRole('link', { name: 'Preview shared trip' }).click()
+  const preview = await popupPromise
+  await expect(preview.getByRole('heading', { name: 'A weekend away' })).toBeVisible()
+  await preview.close()
+
+  const guestContext = await browser.newContext({ viewport: { width: 390, height: 860 } })
+  try {
+    const guest = await guestContext.newPage()
+    await guest.goto(new URL(`/trips/${tripId}/print`, url).href)
+    await expect(guest.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
+    const shell = await guest.goto(url)
+    expect(shell?.headers()['x-robots-tag']).toContain('noindex')
+    expect(shell?.headers()['referrer-policy']).toBe('no-referrer')
+    await expect(guest.getByRole('heading', { name: 'A weekend away' })).toBeVisible()
+    await expect(guest.getByRole('link', { name: 'Ooty', exact: true })).toHaveAttribute('href', '/destinations/ooty')
+    await expect(guest.getByRole('link', { name: 'Kochi', exact: true })).toBeVisible()
+    await expect(guest.getByRole('button', { name: 'Add day' })).toHaveCount(0)
+    expect((await guest.request.get(new URL('/api/trips/' + tripId, url).href)).status()).toBe(401)
+    expect(await guest.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+
+    await guest.emulateMedia({ media: 'print' })
+    await expect(guest.getByRole('heading', { name: 'Day 2' })).toBeVisible()
+    await expect(guest.getByRole('button', { name: 'Print itinerary' })).toBeHidden()
+    await guest.emulateMedia({ media: 'screen' })
+
+    await sharing.getByRole('button', { name: 'Turn off sharing' }).click()
+    await expect(sharing.getByText('This trip is private.')).toBeVisible()
+    await guest.reload()
+    await expect(guest.getByRole('heading', { name: 'Shared trip unavailable' })).toBeVisible()
+    await expect(guest.getByRole('heading', { name: 'A weekend away' })).toHaveCount(0)
+    await sharing.getByRole('button', { name: 'Create share link' }).click()
+    await expect(field).toHaveValue(/\/shared-trip#[A-Za-z0-9_-]{43}$/)
+    expect(await field.inputValue()).not.toBe(url)
+  } finally {
+    await guestContext.close()
+  }
+})

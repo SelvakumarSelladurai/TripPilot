@@ -1,6 +1,13 @@
 """Account and session persistence."""
 
+from typing import NamedTuple
+
 from app.db.database import Database
+
+
+class SessionAccount(NamedTuple):
+    id: int
+    username: str
 
 
 def create_account(db: Database, username: str, password_hash: str) -> bool:
@@ -36,15 +43,15 @@ def create_session(
         )
 
 
-def find_session_account(db: Database, digest: bytes) -> str | None:
+def find_session_account(db: Database, digest: bytes) -> SessionAccount | None:
     with db.connection() as conn:
         row = conn.execute(
-            "SELECT accounts.username FROM account_sessions "
+            "SELECT accounts.id, accounts.username FROM account_sessions "
             "JOIN accounts ON accounts.id = account_sessions.account_id "
             "WHERE token_digest = %s AND expires_at > now()",
             (digest,),
         ).fetchone()
-        return row[0] if row else None
+        return SessionAccount(*row) if row else None
 
 
 def revoke_session(db: Database, digest: bytes) -> None:

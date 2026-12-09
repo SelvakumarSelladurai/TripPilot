@@ -23,7 +23,7 @@ class DestinationHighlights(BaseModel):
     practical_travel_tips: CatalogItems = Field(default_factory=list)
 
 
-class DestinationResponse(BaseModel):
+class DestinationSummary(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     slug: str = Field(pattern=SLUG_PATTERN, max_length=SLUG_MAX_LENGTH)
@@ -32,6 +32,9 @@ class DestinationResponse(BaseModel):
     state: str = Field(default="tamil-nadu", pattern=SLUG_PATTERN, max_length=SLUG_MAX_LENGTH)
     district: CatalogText
     description: CatalogText
+
+
+class DestinationResponse(DestinationSummary):
     best_time_to_visit: CatalogText | None = None
     aliases: CatalogItems = Field(default_factory=list)
     highlights: DestinationHighlights

@@ -47,7 +47,7 @@ def sign_in(
     return token
 
 
-def session_account(db: Database, token: str | None) -> str | None:
+def session_account(db: Database, token: str | None) -> auth.SessionAccount | None:
     digest = _digest(token)
     if digest is None:
         return None

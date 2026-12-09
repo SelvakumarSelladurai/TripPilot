@@ -1,7 +1,7 @@
 import { ApiError, apiRequest } from '@/services/apiClient'
 import type { Account, Credentials } from '@/types/auth'
 
-const authHeaders = { 'X-TripPilot-Auth': '1' }
+export const authHeaders = { 'X-TripPilot-Auth': '1' }
 
 export function register(credentials: Credentials) {
   return apiRequest<Account>('/auth/register', {

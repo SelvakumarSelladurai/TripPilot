@@ -32,7 +32,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   })
 
   const isJson = response.headers.get('content-type')?.includes('application/json') ?? false
-  const payload: unknown = isJson ? await response.json() : await response.text()
+  const payload: unknown = response.status === 204
+    ? undefined
+    : isJson ? await response.json() : await response.text()
 
   if (!response.ok && !acceptStatuses.includes(response.status)) {
     throw new ApiError(response.status, `Request to ${path} failed with ${response.status}`, payload)

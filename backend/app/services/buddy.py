@@ -3,8 +3,6 @@
 import json
 import logging
 import re
-import unicodedata
-from collections.abc import Iterable
 from itertools import zip_longest
 
 from starlette.concurrency import run_in_threadpool
@@ -14,7 +12,11 @@ from app.db.database import Database
 from app.schemas.buddy import BuddyGuide, BuddyRequest, BuddyResponse, BuddySection
 from app.schemas.destinations import DestinationResponse
 from app.services.buddy_gemini import synthesize
+from app.services.destination_matching import match_places
+from app.services.destination_matching import normalize as _normalize
+from app.services.destination_matching import phrases as _phrases
 from app.services.destinations import list_destinations
+from app.services.trip_drafts import requests_draft
 
 logger = logging.getLogger(__name__)
 
@@ -72,19 +74,9 @@ GENERAL_TRIP_QUESTION = re.compile(
 )
 
 
-def _normalize(text: str) -> str:
-    return " ".join(unicodedata.normalize("NFC", text).casefold().split())
-
-
 def _conversational_text(text: str) -> str:
     text = re.sub(r"[’']", "", _normalize(text))
     return " ".join(re.sub(r"[^\w\s\u0b80-\u0bff]", " ", text).split())
-
-
-def _phrases(phrases: Iterable[str]) -> re.Pattern[str]:
-    alternatives = "|".join(re.escape(phrase) for phrase in sorted(phrases, key=len, reverse=True))
-    # Tamil vowel signs and other combining marks are part of a word too.
-    return re.compile(rf"(?<![\w\u0b80-\u0bff])(?:{alternatives})(?![\w\u0b80-\u0bff])")
 
 
 LIVE_DETAILS = _phrases(
@@ -176,33 +168,9 @@ TOPICS = (
 )
 
 
-def _match_places(
-    question: str, catalog: list[DestinationResponse]
-) -> tuple[list[DestinationResponse], str]:
-    names: dict[str, list[DestinationResponse]] = {}
-    for place in catalog:
-        for name in {
-            _normalize(value)
-            for value in (place.slug, place.name_en, place.name_ta, *place.aliases)
-            if value is not None
-        }:
-            names.setdefault(name, []).append(place)
-
-    if not names:
-        return [], question
-
-    pattern = _phrases(names)
-    matched = {
-        place.slug: place
-        for mention in pattern.finditer(question)
-        for place in names[mention.group()]
-    }
-    return list(matched.values()), " ".join(pattern.sub(" ", question).split())
-
-
 def _retrieve_guides(request: BuddyRequest, catalog: list[DestinationResponse]) -> BuddyResponse:
     question = _normalize(request.message)
-    places, topic_text = _match_places(question, catalog)
+    places, topic_text = match_places(question, catalog)
     topics = [(key, title) for key, title, pattern in TOPICS if pattern.search(topic_text)]
 
     # Only reuse context for short topic-only follow-ups. An unknown new place must not
@@ -304,6 +272,15 @@ async def answer_question(db: Database, request: BuddyRequest, settings: Setting
     for pattern, reply in SOCIAL_REPLIES:
         if re.fullmatch(pattern, conversational_text):
             return BuddyResponse(message=reply, guides=[], preserve_destination_context=True)
+
+    if requests_draft(request.message):
+        return BuddyResponse(
+            message="I can turn this into a day-by-day draft using TripPilot’s destination guides. "
+            "Review the stops before saving your trip.",
+            guides=[],
+            preserve_destination_context=True,
+            offer_trip_draft=True,
+        )
 
     catalog = await run_in_threadpool(list_destinations, db)
     fallback = _retrieve_guides(request, catalog)

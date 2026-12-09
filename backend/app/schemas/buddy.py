@@ -37,3 +37,4 @@ class BuddyResponse(BaseModel):
     message: str
     guides: list[BuddyGuide]
     preserve_destination_context: bool = False
+    offer_trip_draft: bool = False

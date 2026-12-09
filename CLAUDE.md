@@ -4,11 +4,12 @@ Guidance for AI coding agents working in this repository.
 
 ## Project
 
-TripPilot — AI Travel Companion for exploring Tamil Nadu. Monorepo with `frontend/` (React SPA)
+TripPilot — AI Travel Companion for exploring India. Monorepo with `frontend/` (React SPA)
 and `backend/` (FastAPI), run together by `compose.yaml` (db → backend → frontend/Nginx).
-**Phases 1–7** provide the project foundation, PostgreSQL migrations, destination API,
+**Phases 1–11** provide the project foundation, PostgreSQL migrations, destination API,
 destination discovery site, catalog-backed Travel Buddy with optional Gemini synthesis,
-and username accounts with PostgreSQL-backed sessions.
+username accounts with PostgreSQL-backed sessions, private bookmarks, and trip itineraries with
+optional Gemini drafting and sharing.
 
 ## Commands
 
@@ -57,6 +58,15 @@ running it.
   and topic selection in `app/services/buddy.py`, and return canonical slugs for guide links.
 - Account session cookies are HTTP-only and scoped to the API. Keep the catalog and Buddy
   available to guests.
+- Saved destination routes use the current session’s account ID. The saved list spans all
+  regions and bookmark mutations require the same request header as account mutations.
+- Trip routes are account-scoped. Replace ordered stops and update the trip revision in the
+  same transaction. Reject stale revisions before making any changes.
+- Trip drafts use canonical catalog stops and remain transient until the traveler saves a trip.
+  Apply saved-only filters before any provider call, and validate that every returned slug
+  came from the destination candidates sent to Gemini.
+- Trip sharing is off by default. Only the owner can manage the link. The public resolver
+  accepts the token in a request body and returns the public itinerary without account data.
 - Request/response bodies are Pydantic models in `app/schemas/`.
 - Tests build the app with `create_app(settings=..., database=FakeDatabase())`; mark tests that
   need PostgreSQL with `@pytest.mark.integration`. Destination integration tests use a disposable
