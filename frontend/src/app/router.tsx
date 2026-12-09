@@ -11,6 +11,7 @@ import { NotFoundPage } from '@/pages/NotFoundPage'
 import { RouteErrorPage } from '@/pages/RouteErrorPage'
 import { SignInPage } from '@/pages/SignInPage'
 import { SignOutPage } from '@/pages/SignOutPage'
+import { StatesPage } from '@/pages/StatesPage'
 import { getCurrentAccount } from '@/services/authService'
 
 export const router = createBrowserRouter([
@@ -50,6 +51,7 @@ export const router = createBrowserRouter([
       },
       { path: 'destinations', element: <DestinationsPage /> },
       { path: 'destinations/:slug', element: <DestinationDetailPage /> },
+      { path: 'states', element: <StatesPage /> },
       { path: 'about', element: <AboutPage /> },
       { path: 'buddy', element: <BuddyPage /> },
       {

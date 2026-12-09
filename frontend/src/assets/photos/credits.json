@@ -104,11 +104,256 @@
     "license": "CC BY-SA 2.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
   },
+  "hampi": {
+    "alt": "Virupaksha Temple seen from Hemakuta Hill in Hampi",
+    "author": "AmlanTheTramp",
+    "source": "https://commons.wikimedia.org/wiki/File:Virupaksha_Temple_as_seen_from_Hemkuta_Hill,_Hampi.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "jaipur": {
+    "alt": "Amber Fort on the hills above Jaipur",
+    "author": "Slyronit",
+    "source": "https://commons.wikimedia.org/wiki/File:Panorama_of_Amber_Fort.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "munnar": {
+    "alt": "Tea plantations on the slopes around Munnar, Kerala",
+    "author": "Jee & Rani Nature Photography",
+    "source": "https://commons.wikimedia.org/wiki/File:View_of_tea_plantations_at_Munnar.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
   "thoothukudi": {
     "alt": "Our Lady of Snows Basilica in Thoothukudi",
     "author": "balaboss",
     "source": "https://commons.wikimedia.org/wiki/File:Our_lady_of_snows_basilica.JPG",
     "license": "Public domain",
     "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/"
+  },
+  "visakhapatnam": {
+    "alt": "Panoramic view over Visakhapatnam and its coastline from Kailasagiri",
+    "author": "Av9",
+    "source": "https://commons.wikimedia.org/wiki/File:Vizag_View_from_Kailasagiri.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "tawang": {
+    "alt": "Tawang Monastery above forested hills in Arunachal Pradesh",
+    "author": "Rumelade",
+    "source": "https://commons.wikimedia.org/wiki/File:TawangMonastery.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "kaziranga": {
+    "alt": "A one-horned rhinoceros by the water in Kaziranga National Park",
+    "author": "Diganta Talukdar",
+    "source": "https://commons.wikimedia.org/wiki/File:Beauty_of_Kaziranga_National_Park.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "bodh-gaya": {
+    "alt": "The brick spire and gardens of Mahabodhi Temple in Bodh Gaya",
+    "author": "WeeKeeEditor",
+    "source": "https://commons.wikimedia.org/wiki/File:Mahabodhi_Temple_-_Bodh_Gaya.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "chitrakote-falls": {
+    "alt": "Water spilling over the rocky ledge at Chitrakote Falls",
+    "author": "Ksh85",
+    "source": "https://commons.wikimedia.org/wiki/File:Chitrakote_Falls.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "old-goa": {
+    "alt": "The stone façade of the Basilica of Bom Jesus in Old Goa",
+    "author": "iMahesh",
+    "source": "https://commons.wikimedia.org/wiki/File:Front_Elevation_of_Basilica_of_Bom_Jesus.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "ahmedabad": {
+    "alt": "The promenade along the Sabarmati River in Ahmedabad at dusk",
+    "author": "Manjil Purohit",
+    "source": "https://commons.wikimedia.org/wiki/File:View_of_Sabarmati_Riverfront,_Ahmedabad.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "kurukshetra": {
+    "alt": "Pilgrims beside Brahma Sarovar in Kurukshetra at sunset",
+    "author": "Sid Sharma5911",
+    "source": "https://commons.wikimedia.org/wiki/File:Holy_pic_kkr.jpg",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
+  },
+  "shimla": {
+    "alt": "Christ Church and the hillside buildings above the Ridge in Shimla",
+    "author": "User:Numerounovedant",
+    "source": "https://commons.wikimedia.org/wiki/File:The_Ridge,_Shimla_2014-08-13_03-44.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "ranchi": {
+    "alt": "Hundru Falls cascading among rocky cliffs near Ranchi",
+    "author": "Kingshuk Mondal",
+    "source": "https://commons.wikimedia.org/wiki/File:Hundru_Falls,_Jharkhand,_India_4.jpg",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
+  },
+  "khajuraho": {
+    "alt": "Carved stone temples and lawns at Khajuraho",
+    "author": "PLBechly",
+    "source": "https://commons.wikimedia.org/wiki/File:1_Khajuraho.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "mumbai": {
+    "alt": "The carved stonework of the Gateway of India beneath a clear blue sky",
+    "author": "Rehaanshaikh",
+    "source": "https://commons.wikimedia.org/wiki/File:Gateway_of_India_Beautiful.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "imphal": {
+    "alt": "A red-brick arcade in the Kangla Fort complex in Imphal",
+    "author": "PP Yoonus",
+    "source": "https://commons.wikimedia.org/wiki/File:Kangla_Fort_Complex,_Imphal_(216).jpeg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "shillong": {
+    "alt": "Wooded hills around Umiam Lake in Meghalaya",
+    "author": "Dr Vikramjit Kakati",
+    "source": "https://commons.wikimedia.org/wiki/File:Umiam_Lake_by_Dr_Vikramjit_Kakati.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "aizawl": {
+    "alt": "Densely built hillside neighborhoods in Aizawl",
+    "author": "The Crazy Biker",
+    "source": "https://commons.wikimedia.org/wiki/File:DowntownAizawl.png",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "kohima": {
+    "alt": "A view across Kohima from Bara Basti",
+    "author": "Ly.n0m",
+    "source": "https://commons.wikimedia.org/wiki/File:Kohima_skyline_from_Bara_Basti_(2024).jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "bhubaneswar": {
+    "alt": "The carved towers of the Lingaraja Temple complex in Bhubaneswar",
+    "author": "Puja Rakshit",
+    "source": "https://commons.wikimedia.org/wiki/File:Lingaraj_Temple_Complex.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "amritsar": {
+    "alt": "The Golden Temple reflected in its pool in Amritsar",
+    "author": "Shagil Kannur",
+    "source": "https://commons.wikimedia.org/wiki/File:The_Golden_Temple_of_Amrithsar_7.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "gangtok": {
+    "alt": "A view across the green hillsides and streets of Gangtok from the ropeway",
+    "author": "Srikanthkashyap",
+    "source": "https://commons.wikimedia.org/wiki/File:A_Overhead_view_of_Gangtok_from_the_ropeway_facility.JPG",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "hyderabad": {
+    "alt": "Charminar rising above the streets of Hyderabad",
+    "author": "Mhdmzml",
+    "source": "https://commons.wikimedia.org/wiki/File:Panoramic_morning_view.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "agartala": {
+    "alt": "The white domes and façade of Ujjayanta Palace in Agartala",
+    "author": "Sharada Prasad CS",
+    "source": "https://commons.wikimedia.org/wiki/File:Ujjayanta_palace_Tripura_State_Museum_Agartala_India.jpg",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "agra": {
+    "alt": "The Taj Mahal and its garden approach in Agra",
+    "author": "Kristian Bertel",
+    "source": "https://commons.wikimedia.org/wiki/File:Taj_Mahal_in_India_-_Kristian_Bertel.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "rishikesh": {
+    "alt": "Lakshman Jhula across the Ganges with hills beyond",
+    "author": "KaustubhNayyar",
+    "source": "https://commons.wikimedia.org/wiki/File:Rishikesh-Lakshman_Jhula_by_Kaustubh_Nayyar.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "kolkata": {
+    "alt": "The Victoria Memorial and its lawns in Kolkata",
+    "author": "Subhrajyoti07",
+    "source": "https://commons.wikimedia.org/wiki/File:Victoria_Memorial_situated_in_Kolkata.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "sri-vijaya-puram": {
+    "alt": "Blue water and distant islands seen from South Point, Sri Vijaya Puram",
+    "author": "(WT-en) Prateek4 at English Wikivoyage",
+    "source": "https://commons.wikimedia.org/wiki/File:View_from_South_Point,_(Port_Blair,_India).jpg",
+    "license": "Public domain",
+    "licenseUrl": "https://commons.wikimedia.org/wiki/File:View_from_South_Point,_(Port_Blair,_India).jpg#Licensing"
+  },
+  "chandigarh": {
+    "alt": "Boats on Sukhna Lake with hills on the horizon",
+    "author": "Sidheeq",
+    "source": "https://commons.wikimedia.org/wiki/File:Sukhna_Lake_image.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "diu": {
+    "alt": "The stone ramparts and lighthouse at Diu Fort",
+    "author": "Aotearoa",
+    "source": "https://commons.wikimedia.org/wiki/File:Diu3.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "new-delhi": {
+    "alt": "India Gate seen along the central avenue in New Delhi",
+    "author": "Benison",
+    "source": "https://commons.wikimedia.org/wiki/File:India_Gate_from_Rajpath.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "srinagar": {
+    "alt": "Boats on Dal Lake against snow-covered mountains",
+    "author": "Suhail Skindar Sofi",
+    "source": "https://commons.wikimedia.org/wiki/File:Dal_Lake_Hazratbal_Srinagar.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "leh": {
+    "alt": "The white dome of Shanti Stupa against the mountains of Leh",
+    "author": "Sistak",
+    "source": "https://commons.wikimedia.org/wiki/File:Shanti_Stupa_in_Leh,_Ladakh.jpg",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  "kavaratti": {
+    "alt": "Boats on the turquoise lagoon off Kavaratti, Lakshadweep",
+    "author": "Mike Prince from Bangalore, India",
+    "source": "https://commons.wikimedia.org/wiki/File:Kavaratti_Lagoon_(5799663383).jpg",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "puducherry": {
+    "alt": "A view from above Rock Beach and the Puducherry waterfront",
+    "author": "Karthik Easvur",
+    "source": "https://commons.wikimedia.org/wiki/File:Pondicherry-Rock_beach_aerial_view.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
   }
 }

@@ -33,7 +33,27 @@ def test_all_destinations_list_and_detail(catalog_client: TestClient) -> None:
         response = catalog_client.get(f"/api/destinations/{destination.slug}")
         assert response.status_code == 200
         assert response.json() == expected
-        assert expected in results
+        if destination.state == "tamil-nadu":
+            assert expected in results
+
+
+def test_every_region_has_a_state_scoped_catalog(catalog_client: TestClient) -> None:
+    regions = catalog_client.get("/api/destinations/states").json()
+    for region in regions:
+        response = catalog_client.get("/api/destinations", params={"state": region["slug"]})
+        assert response.status_code == 200
+        assert {entry["state"] for entry in response.json()} == {region["slug"]}
+
+    results = catalog_client.get(
+        "/api/destinations", params={"state": "kerala", "q": "Alleppey"}
+    ).json()
+    assert [entry["slug"] for entry in results] == ["alappuzha"]
+    assert (
+        catalog_client.get(
+            "/api/destinations", params={"state": "karnataka", "q": "Alleppey"}
+        ).json()
+        == []
+    )
 
 
 @pytest.mark.parametrize(
@@ -84,12 +104,15 @@ def test_concurrent_and_repeated_startups_keep_exact_catalog(
         list(executor.map(lambda _: start_application(), range(2)))
 
     with catalog_client.app.state.db.connection() as conn:
-        assert conn.execute("SELECT count(*) FROM destinations").fetchone() == (15,)
+        assert conn.execute("SELECT count(*) FROM destinations").fetchone() == (
+            len(seed.load_catalog()),
+        )
         assert conn.execute(
             "SELECT version FROM schema_migrations ORDER BY version"
         ).fetchall() == [
             ("0001_destinations.sql",),
             ("0002_accounts.sql",),
+            ("0003_destination_states.sql",),
         ]
 
 
@@ -114,7 +137,7 @@ def test_applies_pending_migrations_once_and_rejects_edited_files(
     originals = list(migrate.MIGRATIONS_DIR.glob("*.sql"))
     for original in originals:
         (tmp_path / original.name).write_bytes(original.read_bytes())
-    new_migration = tmp_path / "0003_example.sql"
+    new_migration = tmp_path / "0004_example.sql"
     new_migration.write_text("CREATE TABLE example (id integer PRIMARY KEY);", encoding="utf-8")
     monkeypatch.setattr(migrate, "MIGRATIONS_DIR", tmp_path)
 

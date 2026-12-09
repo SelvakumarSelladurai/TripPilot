@@ -184,6 +184,7 @@ def _match_places(
         for name in {
             _normalize(value)
             for value in (place.slug, place.name_en, place.name_ta, *place.aliases)
+            if value is not None
         }:
             names.setdefault(name, []).append(place)
 
@@ -243,6 +244,9 @@ def _retrieve_guides(request: BuddyRequest, catalog: list[DestinationResponse]) 
     guides = []
     for place in places:
         highlights = place.highlights.model_dump()
+        highlights["best_time_to_visit"] = (
+            [place.best_time_to_visit] if place.best_time_to_visit else []
+        )
         sections = (
             [
                 BuddySection(title="Overview", items=[place.description]),
@@ -250,13 +254,9 @@ def _retrieve_guides(request: BuddyRequest, catalog: list[DestinationResponse]) 
             ]
             if overview
             else [
-                BuddySection(
-                    title=title,
-                    items=[place.best_time_to_visit]
-                    if key == "best_time_to_visit"
-                    else highlights[key][:3],
-                )
+                BuddySection(title=title, items=highlights[key][:3])
                 for key, title in topics
+                if highlights[key]
             ]
         )
         guides.append(BuddyGuide(slug=place.slug, name=place.name_en, sections=sections))
@@ -265,7 +265,7 @@ def _retrieve_guides(request: BuddyRequest, catalog: list[DestinationResponse]) 
 
 
 def _gemini_context(
-    guides: list[BuddyGuide], tamil_names: dict[str, str], settings: Settings
+    guides: list[BuddyGuide], tamil_names: dict[str, str | None], settings: Settings
 ) -> tuple[str, dict[int, tuple[BuddyGuide, BuddySection]]]:
     excerpts: list[str] = []
     sources: dict[int, tuple[BuddyGuide, BuddySection]] = {}

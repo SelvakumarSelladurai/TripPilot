@@ -1,6 +1,6 @@
 # TripPilot — AI Travel Companion
 
-TripPilot helps visitors explore Tamil Nadu. It provides 15 searchable destination guides,
+TripPilot helps visitors explore India. It provides 59 searchable destination guides, including 15 in Tamil Nadu,
 English and Tamil place names, photography, and a catalog-backed Travel Buddy with optional
 Gemini synthesis.
 
@@ -60,13 +60,20 @@ docker compose down                   # stop (add -v to also delete the database
 
 | Endpoint | Returns |
 | --- | --- |
-| `GET /api/destinations` | All destinations in English-name order |
+| `GET /api/destinations` | Tamil Nadu destinations in English-name order |
 | `GET /api/destinations?q=Kovai` | Matching destinations, or `[]` when there are no matches |
-| `GET /api/destinations/coimbatore` | One destination by canonical slug, or HTTP 404 |
+| `GET /api/destinations?state=kerala&q=Alleppey` | Alias search scoped to Kerala |
+| `GET /api/destinations/states` | All 28 states and 8 union territories |
+| `GET /api/destinations/coimbatore` | One destination across all regions by canonical slug, or HTTP 404 |
 
-Each entry includes the English and Tamil names, slug, district, description, best time to visit,
-aliases and seven highlight lists covering attractions, food, temples and heritage, shopping,
-festivals, experiences and travel tips.
+Open **States & Territories** beside **Destinations** to choose a region from the `/states` directory.
+Home and Destinations share the selection, including through links and reloads, for example `/?state=kerala` and
+`/destinations?state=kerala`.
+The nationwide starter guides cover key attractions. The editorial collections and Travel Buddy
+use Tamil Nadu guides. [Ministry of Tourism state directory](https://www.prod.incredibleindia.gov.in/content/incredible-india-v2/en/destinations/states.html)
+
+Each guide includes a state slug, name, district, description, aliases, and highlight lists.
+Tamil names and visiting seasons are included where available.
 
 Search matches literal substrings of the English name, Tamil name, slug or aliases. It ignores
 case and normalizes surrounding and repeated whitespace. For example, `q=Kovai` finds
@@ -153,12 +160,12 @@ highlight categories, positive positions and uniqueness within each category.
 
 Migrations and catalog seeding share a transaction protected by a PostgreSQL advisory lock.
 Startup upserts bundled destinations by slug and refreshes their aliases and highlights from
-[destinations.json](backend/app/data/destinations.json). To update a bundled destination, edit
-that file. Removing or renaming an existing slug also requires a migration to update or remove
+[destinations.json](backend/app/data/destinations.json) and [india-destinations.json](backend/app/data/india-destinations.json).
+Removing or renaming an existing slug also requires a migration to update or remove
 the existing row. If PostgreSQL is unreachable at startup, the app can still serve liveness and
 the next destination request retries initialization.
 
-The catalog adapts the destination JSON and travel notes from the original Tamil Nadu Travel
+The Tamil Nadu catalog adapts the destination JSON and travel notes from the original Tamil Nadu Travel
 Buddy repository at revision `c8b8fd7`. The bundled notice preserves its MIT attribution.
 [Catalog notice](backend/app/data/NOTICE.txt)
 
@@ -208,9 +215,10 @@ layout tokens. Fraunces, DM Sans and Noto Sans Tamil are served locally. Destina
 from the API and is cached with Redux Toolkit Query. Search and collection selections live in
 the URL, so results can be bookmarked or reloaded.
 
-The homepage and destination guides use photographs licensed through Wikimedia Commons or
-released into the public domain. The images are resized and encoded as WebP. The About page
-shows each source, author and license, including for resized copies under share-alike terms.
+Home uses a photograph from the selected state or union territory, with a caption that links
+to its credit. Home and destination guides serve resized WebP photographs from Wikimedia
+Commons. The About page shows each source, author and license, including for resized copies
+under share-alike terms.
 [Photography credits manifest](frontend/src/assets/photos/credits.json)
 
 ## Quality checks

@@ -132,6 +132,7 @@
 
 .site-nav__links {
   display: flex;
+  align-items: center;
   gap: clamp(1.3rem, 3vw, 2.5rem);
   margin-inline: auto;
 }
@@ -156,9 +157,11 @@
   white-space: nowrap;
 }
 
-@media (min-width: 711px) and (max-width: 800px) {
-  .site-nav__links { gap: 0.9rem; }
-  .site-nav__actions .button { padding-inline: 0.65rem; }
+@media (min-width: 801px) and (max-width: 1020px) {
+  .site-header__inner { gap: 0.85rem; }
+  .site-nav { font-size: 0.88rem; }
+  .site-nav__links { gap: 0.8rem; }
+  .site-nav__actions .button { gap: 0.4rem; padding-inline: 0.65rem; font-size: 0.81rem; }
 }
 
 .button {
@@ -226,7 +229,7 @@
   object-fit: cover;
 }
 
-.home-hero__photo img { object-position: center 55%; }
+.home-hero__photo img { object-position: var(--hero-desktop-position, center 55%); }
 .home-hero__content { padding-block: clamp(3rem, 6.6vw, 6rem) 5.2rem; }
 .home-hero__region {
   display: inline-block;
@@ -236,8 +239,14 @@
   font-weight: 600;
 }
 
-.home-hero h1 { font-size: clamp(3.4rem, 8vw, 7.25rem); line-height: 0.98; letter-spacing: -0.055em; }
+.home-hero h1 { font-size: clamp(3.4rem, 8vw, 7.25rem); line-height: 0.98; letter-spacing: -0.055em; overflow-wrap: anywhere; }
 .home-hero h1 em { color: var(--color-saffron-100); }
+.home-hero__long-name {
+  display: inline-block;
+  max-width: 21ch;
+  font-size: 0.74em;
+  line-height: 1.06;
+}
 .home-hero__intro {
   max-width: 31rem;
   margin-top: 1.25rem;
@@ -252,10 +261,9 @@
   bottom: 1.15rem;
   left: 0;
   display: flex;
-  justify-content: end;
 }
 
-.home-hero__caption span {
+.home-hero__caption a {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -265,6 +273,8 @@
   color: var(--color-paper);
   font-size: 0.83rem;
 }
+
+.home-hero__caption a:hover { text-decoration: underline; }
 
 .search-box {
   display: flex;
@@ -412,7 +422,37 @@
 }
 
 .catalog-header p { margin-top: 0.75rem; color: var(--color-muted); font-size: 1.08rem; }
+
+.detail-body:has(> article:only-child) { grid-template-columns: minmax(0, 1fr); }
+.destination-card__description { margin-top: 0.75rem; color: var(--color-muted); }
 .catalog-results { padding-top: 1.8rem; padding-bottom: var(--spacing-section); }
+.region-directory + .region-directory { margin-top: 2.5rem; }
+.region-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.65rem;
+  margin-top: 1rem;
+}
+
+.region-card {
+  display: flex;
+  min-height: 3.4rem;
+  height: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--color-rule);
+  border-radius: 0.7rem;
+  background: var(--color-paper);
+  color: var(--color-brand-900);
+  font-weight: 700;
+}
+
+.region-card svg { flex: none; color: var(--color-brand-600); }
+.region-card:hover,
+.region-card[aria-current='true'] { border-color: var(--color-brand-600); background: var(--color-brand-50); }
+
 .collection-filters { display: flex; flex-wrap: wrap; gap: 0.55rem; margin-bottom: 2.1rem; }
 .collection-filters a,
 .detail-links a {
@@ -550,7 +590,7 @@
   .visit-panel { grid-row: 1; }
 }
 
-@media (max-width: 710px) {
+@media (max-width: 800px) {
   .site-header__inner { min-height: 4.2rem; }
   .nav-toggle {
     display: grid;
@@ -575,6 +615,9 @@
   .site-nav__links { display: grid; justify-items: start; gap: 0.35rem; margin: 0; }
   .site-nav__actions { flex-wrap: wrap; }
   .site-nav .button { margin-top: 0.3rem; }
+}
+
+@media (max-width: 710px) {
   .home-hero { min-height: 35rem; }
   .home-hero__photo::after {
     background: linear-gradient(90deg, rgb(15 31 24 / 87%), rgb(15 31 24 / 57%)),
@@ -588,8 +631,7 @@
 @media (max-width: 600px) {
   .card-grid, .highlight-grid { grid-template-columns: minmax(0, 1fr); }
   .home-hero h1 { font-size: clamp(2.35rem, 12vw, 4.4rem); }
-  .home-hero__caption { justify-content: start; }
-  .home-hero__photo img { object-position: 60% center; }
+  .home-hero__photo img { object-position: var(--hero-mobile-position, 60% center); }
   .search-box { gap: 0.5rem; padding-left: 0.68rem; }
   .search-box > svg { width: 1rem; }
   .search-box .button { padding-inline: 0.66rem; }

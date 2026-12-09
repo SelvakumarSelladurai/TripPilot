@@ -11,10 +11,17 @@ export interface DestinationHighlights {
 export interface Destination {
   slug: string
   name_en: string
-  name_ta: string
+  name_ta: string | null
+  state: string
   district: string
   description: string
-  best_time_to_visit: string
+  best_time_to_visit: string | null
   aliases: string[]
   highlights: DestinationHighlights
+}
+
+export interface DestinationRegion {
+  slug: string
+  name: string
+  kind: 'state' | 'union-territory'
 }

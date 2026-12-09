@@ -6,13 +6,14 @@ from app.db.database import Database
 
 
 def find_destinations(
-    db: Database, *, query: str | None = None, slug: str | None = None
+    db: Database, *, query: str | None, slug: str | None, state: str | None
 ) -> list[DictRow]:
     db.prepare_catalog()
     with db.connection() as conn, conn.cursor(row_factory=dict_row) as cursor:
         return cursor.execute(
             """
-            SELECT d.slug, d.name_en, d.name_ta, d.district, d.description, d.best_time_to_visit,
+            SELECT d.slug, d.name_en, d.name_ta, d.state, d.district, d.description,
+                   d.best_time_to_visit,
                    ARRAY(
                        SELECT alias FROM destination_aliases
                        WHERE destination_id = d.id
@@ -30,6 +31,7 @@ def find_destinations(
             FROM destinations AS d
             CROSS JOIN (SELECT normalize_destination_search(%(query)s) AS term) AS search
             WHERE (%(slug)s::text IS NULL OR d.slug = %(slug)s)
+              AND (%(state)s::text IS NULL OR d.state = %(state)s)
               AND (
                   search.term IS NULL
                   OR strpos(normalize_destination_search(d.name_en), search.term) > 0
@@ -43,5 +45,5 @@ def find_destinations(
               )
             ORDER BY d.name_en, d.slug
             """,
-            {"query": query, "slug": slug},
+            {"query": query, "slug": slug, "state": state},
         ).fetchall()
