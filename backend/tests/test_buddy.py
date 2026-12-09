@@ -1,7 +1,5 @@
-import asyncio
 import json
 
-import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from psycopg import OperationalError
@@ -9,7 +7,7 @@ from pydantic import SecretStr
 
 from app.core.config import Settings
 from app.db.seed import load_catalog
-from app.services import buddy, buddy_gemini
+from app.services import buddy
 from tests.conftest import FakeDatabase
 
 
@@ -157,45 +155,6 @@ def test_buddy_reports_catalog_unavailable(
     response = client.post("/api/buddy/chat", json={"message": "Ooty"})
     assert response.status_code == 503
     assert response.json() == {"detail": "Destination catalog unavailable"}
-
-
-@pytest.fixture
-def gemini(settings: Settings, monkeypatch: pytest.MonkeyPatch):
-    settings.buddy_gemini_enabled = True
-    settings.gemini_api_key = SecretStr("test-gemini-key")
-    settings.buddy_gemini_model = "test-gemini-model"
-    real_client = buddy_gemini.genai.Client
-    requests: list[httpx2.Request] = []
-
-    def install(*, text: str = "", status: int = 200, delay: float = 0, finish: str = "STOP"):
-        async def respond(request: httpx2.Request) -> httpx2.Response:
-            requests.append(request)
-            if delay:
-                await asyncio.sleep(delay)
-            if status != 200:
-                return httpx2.Response(
-                    status, json={"error": {"code": status, "message": "private provider details"}}
-                )
-            return httpx2.Response(
-                200,
-                json={
-                    "candidates": [
-                        {
-                            "finishReason": finish,
-                            "content": {"role": "model", "parts": [{"text": text}]},
-                        }
-                    ]
-                },
-            )
-
-        def make_client(**kwargs):
-            kwargs["http_options"].async_client_args = {"transport": httpx2.MockTransport(respond)}
-            return real_client(**kwargs)
-
-        monkeypatch.setattr(buddy_gemini.genai, "Client", make_client)
-        return requests
-
-    return install
 
 
 def _answer(*source_ids: int) -> str:

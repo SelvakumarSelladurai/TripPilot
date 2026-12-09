@@ -147,6 +147,75 @@ revokes the session on the server. Nginx rate-limits sign-in and registration by
 The default HTTP Compose setup is for local development. Use HTTPS for staging and production,
 where secure cookies are enforced. Account recovery and persistent Buddy history are future work.
 
+## Saved destinations
+
+Signed-in travelers can save a place from a destination card or guide. The **Saved** tab
+shows the account’s bookmarks from all regions, with the most recently saved places first.
+Bookmarks persist in PostgreSQL across sign-ins and devices.
+
+| Endpoint | Behavior |
+| --- | --- |
+| `GET /api/saved-destinations` | List the signed-in account’s saved destinations |
+| `PUT /api/saved-destinations/{slug}` | Save a canonical destination slug, or return HTTP 404 if it is unknown |
+| `DELETE /api/saved-destinations/{slug}` | Remove the bookmark if it exists |
+
+All three endpoints require a valid session. Saving and removing require
+`X-TripPilot-Auth: 1` and return HTTP 204 on success, including on repeated requests.
+
+## Trip Planner
+
+Open **Trips** to create a private itinerary. Pick a day and add a saved destination, or use
+**Add to trip** from a saved card or destination guide. Reorder stops, move them between days,
+and add days as the plan grows. Trip plans are stored in PostgreSQL and use canonical catalog
+destinations across all regions.
+
+| Endpoint | Behavior |
+| --- | --- |
+| `GET /api/trips` | List the signed-in account’s trips |
+| `POST /api/trips` | Create a trip with a title and day count |
+| `GET /api/trips/{id}` | Read the ordered itinerary and current revision |
+| `PUT /api/trips/{id}` | Replace the title and ordered destination slugs by day using the current revision |
+| `DELETE /api/trips/{id}` | Delete a trip and its stops |
+
+Trip mutations require `X-TripPilot-Auth: 1`. Each itinerary supports up to 30 days and
+30 destinations per day. A destination may appear on different days. Updates are atomic and
+return HTTP 409 if another request has already updated the submitted revision.
+
+### Draft a trip with Travel Buddy
+
+Ask Buddy for an itinerary, such as “Plan a 3-day Kerala trip using my saved places,” then
+choose **Review trip draft**. The draft is also available from **Trips**. Pick a state or union
+territory if the request is ambiguous, and review, reorder, or remove stops before saving.
+Drafts cover one region and one to seven days. With fewer qualifying places, some days may
+remain open. The saved-only option uses the signed-in account’s bookmarks within that region.
+
+`POST /api/trips/draft` requires a signed-in session and `X-TripPilot-Auth: 1`. It returns
+canonical catalog stops without creating a trip. When enabled, Gemini receives the preferences
+and a bounded set of catalog candidates. The backend validates its ordered slugs against the
+retrieved set. If Gemini is unavailable or returns invalid output, TripPilot provides a catalog
+draft. Saving sends the edited itinerary as the optional `days` field of `POST /api/trips`,
+which creates the trip and its stops atomically. Trip Drafts reuse the existing Buddy Gemini
+settings. [Google Gen AI structured output](https://googleapis.github.io/python-genai/#json-response-schema)
+
+### Share or print a trip
+
+Open a trip and choose **Share trip** to create a read-only link. Anyone with the link can view
+the title and current itinerary without an account. The shared page links to destination guides
+and includes a print button. **Turn off sharing** blocks future loads of that link. Re-enabling
+sharing creates a new link. **Print view** opens the same day-by-day layout privately.
+
+| Endpoint | Behavior |
+| --- | --- |
+| `GET /api/trips/{id}/share` | Read the owner’s current share token, or null if private |
+| `PUT /api/trips/{id}/share` | Enable sharing and return the active token |
+| `DELETE /api/trips/{id}/share` | Revoke the current share link |
+| `POST /api/shared-trips/resolve` | Read the public itinerary for an active token |
+
+Share settings require the owner’s session. Mutations require `X-TripPilot-Auth: 1`. The
+public resolver returns the title, day and stop counts, and ordered catalog stops. Share links
+keep the token in the URL fragment and the browser sends it to the resolver in the request
+body. Responses use `Cache-Control: no-store`.
+
 ## Database migrations and catalog
 
 On startup, the backend runs the SQL files in `backend/app/db/migrations/` in filename order.
@@ -319,3 +388,7 @@ trippilot/
 - **Phase 5** — catalog-backed AI Travel Buddy ✅
 - **Phase 6** — Gemini and retrieval-augmented generation over destination content ✅
 - **Phase 7** — username accounts and cookie-backed sessions ✅
+- **Phase 8** — account-scoped saved destinations ✅
+- **Phase 9** — private, day-by-day trip itineraries ✅
+- **Phase 10** — editable, catalog-grounded trip drafts with Travel Buddy ✅
+- **Phase 11** — revocable trip links and printable itineraries ✅

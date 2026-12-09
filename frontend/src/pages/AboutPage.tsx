@@ -4,30 +4,47 @@ import { Link } from 'react-router'
 import { DestinationPhoto } from '@/features/destinations/DestinationPhoto'
 import { photographyCredits } from '@/features/destinations/destinationPhotos'
 import { usePageTitle } from '@/hooks/usePageTitle'
+import { btnForest, pageContainer, sectionSpace } from '@/utils/ui'
 
 export function AboutPage() {
   usePageTitle('About')
 
   return (
-    <div className="container section-space">
-      <section className="editorial-page">
+    <div className={`${pageContainer} ${sectionSpace}`}>
+      <section className="grid grid-cols-1 items-center gap-[clamp(1.5rem,5vw,4rem)] min-[711px]:grid-cols-2">
         <div>
           <h1>About TripPilot</h1>
-          <p className="editorial-lead">A travel guide for exploring Tamil Nadu at your own pace.</p>
-          <p>TripPilot brings destination guides together with English and Tamil place names, local food, cultural highlights, and practical tips, so you can decide where to go and what to do when you arrive.</p>
-          <Link className="button button--forest" to="/destinations">Explore destinations <ArrowRight size={18} aria-hidden="true" /></Link>
+          <p className="mt-[0.85rem] max-w-[42rem] text-[clamp(1.15rem,2vw,1.55rem)] text-ink">
+            A travel guide for exploring Tamil Nadu at your own pace.
+          </p>
+          <p className="mt-[0.85rem] max-w-[42rem] text-muted">
+            TripPilot brings destination guides together with English and Tamil place names, local food, cultural highlights, and practical tips, so you can decide where to go and what to do when you arrive.
+          </p>
+          <Link className={`${btnForest} mt-[1.35rem]`} to="/destinations">
+            Explore destinations <ArrowRight size={18} aria-hidden="true" />
+          </Link>
         </div>
-        <div className="editorial-page__photo"><DestinationPhoto slug="kodaikanal" variant="detail" /></div>
+        <div className="aspect-[1.24] overflow-hidden rounded-panel bg-brand-100">
+          <DestinationPhoto slug="kodaikanal" variant="detail" />
+        </div>
       </section>
 
-      <section className="credits" id="photography" aria-labelledby="photography-title">
+      <section className="credits mt-section" id="photography" aria-labelledby="photography-title">
         <h2 id="photography-title">Photography credits</h2>
-        <p>Photographs are sourced from Wikimedia Commons and resized and encoded as WebP. Some displays crop the photos to fit the frame.</p>
-        <ul>
+        <p className="mt-3 mb-[1.4rem] text-muted">
+          Photographs are sourced from Wikimedia Commons and resized and encoded as WebP. Some displays crop the photos to fit the frame.
+        </p>
+        <ul className="grid grid-cols-1 gap-x-8 min-[711px]:grid-cols-2">
           {photographyCredits.map(([slug, photo]) => (
-            <li id={`photo-${slug}`} key={slug}>
-              <a href={photo.source}>{photo.alt}</a>
-              <span>{photo.author} · <a href={photo.licenseUrl}>{photo.license}</a></span>
+            <li
+              className="flex scroll-mt-4 flex-col gap-[0.2rem] border-t border-rule py-[0.65rem] target:bg-brand-50"
+              id={`photo-${slug}`}
+              key={slug}
+            >
+              <a className="text-brand-700 underline underline-offset-[0.18em]" href={photo.source}>{photo.alt}</a>
+              <span className="text-[0.9rem] text-muted">
+                {photo.author} · <a className="text-brand-700 underline underline-offset-[0.18em]" href={photo.licenseUrl}>{photo.license}</a>
+              </span>
             </li>
           ))}
         </ul>
