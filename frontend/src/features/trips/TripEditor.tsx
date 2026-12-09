@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowLeft, ArrowUp, CalendarDays, MapPin, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, CalendarDays, Link2, MapPin, Plus, Printer, Trash2 } from 'lucide-react'
 import { useRef, useState, type SubmitEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 
@@ -7,6 +7,7 @@ import { withDestinationState } from '@/features/destinations/search'
 import type { TripDetail } from '@/types/trips'
 
 import { TripDestinationPicker } from './TripDestinationPicker'
+import { TripSharing } from './TripSharing'
 import { useDeleteTripMutation, useUpdateTripMutation } from './tripsApi'
 
 import './trips.css'
@@ -112,6 +113,12 @@ export function TripEditor({ trip, username, state, refreshing }: {
           <Link to={tripsUrl} className="text-link"><ArrowLeft size={17} aria-hidden="true" /> All trips</Link>
           <h1>{trip.title}</h1>
           <p>{trip.day_count} {trip.day_count === 1 ? 'day' : 'days'} · {trip.stop_count} {trip.stop_count === 1 ? 'stop' : 'stops'}</p>
+          <div className="trip-header-actions">
+            <a className="text-link" href="#trip-sharing"><Link2 size={17} aria-hidden="true" /> Share trip</a>
+            <Link className="text-link" to={withDestinationState(`/trips/${trip.id}/print`, state)}>
+              <Printer size={17} aria-hidden="true" /> Print view
+            </Link>
+          </div>
         </div>
       </header>
       <div className="container catalog-results">
@@ -184,6 +191,7 @@ export function TripEditor({ trip, username, state, refreshing }: {
           <aside className="trip-sidebar">
             <TripDestinationPicker username={username} state={state} day={activeDay + 1}
               stops={stops.map(({ slug }) => slug)} pending={pending} add={addStop} />
+            <TripSharing id={trip.id} username={username} />
             <section className="trip-panel" aria-labelledby="trip-settings">
               <h2 id="trip-settings"><CalendarDays size={20} aria-hidden="true" /> Trip settings</h2>
               <form className="trip-form" onSubmit={(event) => void rename(event)}>

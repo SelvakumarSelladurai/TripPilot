@@ -34,6 +34,17 @@ export const router = createBrowserRouter([
       { path: 'sign-in', loader: () => redirect('/login') },
       { path: 'register', element: <SignInPage key="register" creating /> },
       {
+        path: 'shared-trip',
+        lazy: async () => ({ Component: (await import('@/pages/SharedTripPage')).SharedTripPage }),
+        hydrateFallbackElement: <p className="container section-space" role="status">Loading shared trip…</p>,
+      },
+      {
+        path: 'trips/:id/print',
+        lazy: async () => ({ Component: (await import('@/pages/TripPrintPage')).TripPrintPage }),
+        loader: requireTripAccount,
+        hydrateFallbackElement: <p className="container section-space" role="status">Checking your session…</p>,
+      },
+      {
         path: 'sign-out',
         element: <SignOutPage />,
         loader: ({ request }) => getCurrentAccount(request.signal),

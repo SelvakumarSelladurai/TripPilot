@@ -1,4 +1,19 @@
 .trip-header h1 { overflow-wrap: anywhere; }
+.trip-header-actions, .trip-share-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; }
+.trip-header-actions { margin-top: 0.7rem; }
+#trip-sharing { scroll-margin-top: 5.6rem; }
+.trip-sharing { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 0.65rem; }
+.trip-sharing label { display: grid; width: 100%; min-width: 0; gap: 0.35rem; font-weight: 650; }
+.trip-sharing input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--color-rule);
+  border-radius: 0.5rem;
+  background: var(--color-paper);
+  font-size: 1rem;
+  font-weight: 500;
+}
 
 .trip-layout {
   display: grid;

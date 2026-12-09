@@ -2,7 +2,15 @@
 
 from fastapi import APIRouter
 
-from app.api.routes import auth, buddy, destinations, health, saved_destinations, trips
+from app.api.routes import (
+    auth,
+    buddy,
+    destinations,
+    health,
+    saved_destinations,
+    shared_trips,
+    trips,
+)
 
 api_router = APIRouter()
 api_router.include_router(health.router)
@@ -11,3 +19,4 @@ api_router.include_router(buddy.router)
 api_router.include_router(auth.router)
 api_router.include_router(saved_destinations.router)
 api_router.include_router(trips.router)
+api_router.include_router(shared_trips.router)
