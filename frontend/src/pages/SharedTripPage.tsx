@@ -7,6 +7,7 @@ import { usePageTitle } from '@/hooks/usePageTitle'
 import { ApiError } from '@/services/apiClient'
 import { resolveTripShare } from '@/services/tripService'
 import type { TripItinerary } from '@/types/trips'
+import { btnForest, feedbackBox, pageContainer, sectionSpace } from '@/utils/ui'
 
 type SharedTripResult =
   | { status: 'loading' }
@@ -50,22 +51,22 @@ function SharedTrip({ token }: { token: string }) {
   }, [attempt, retry, token, valid])
 
   if (result.status === 'ready') return <ItineraryView trip={result.trip} />
-  if (result.status === 'loading') return <p className="container section-space" role="status">Loading shared trip…</p>
+  if (result.status === 'loading') return <p className={`${pageContainer} ${sectionSpace}`} role="status">Loading shared trip…</p>
 
   return (
-    <main className="container section-space">
-      <div className="feedback" role="alert">
+    <main className={`${pageContainer} ${sectionSpace}`}>
+      <div className={feedbackBox} role="alert">
         <MapPin aria-hidden="true" />
         {result.status === 'unavailable' ? (
           <>
             <h1>Shared trip unavailable</h1>
             <p>The link may have been turned off or the trip deleted.</p>
-            <Link className="button button--forest" to="/destinations">Browse destinations</Link>
+            <Link className={btnForest} to="/destinations">Browse destinations</Link>
           </>
         ) : (
           <>
             <h1>Couldn’t load the shared trip</h1>
-            <button className="button button--forest" type="button" onClick={retry}>Try again</button>
+            <button className={btnForest} type="button" onClick={retry}>Try again</button>
           </>
         )}
       </div>

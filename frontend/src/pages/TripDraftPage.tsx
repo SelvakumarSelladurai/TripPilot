@@ -11,9 +11,17 @@ import { ApiError } from '@/services/apiClient'
 import { draftTrip } from '@/services/tripService'
 import type { Account } from '@/types/auth'
 import type { TripDraftResponse } from '@/types/trips'
-
-import '@/features/trips/trips.css'
-import '@/features/trips/tripDraft.css'
+import {
+  btnForest,
+  catalogHeader,
+  catalogResults,
+  pageContainer,
+  textLink,
+  tripInput,
+  tripNotice,
+  tripPanel,
+  tripSelect,
+} from '@/utils/ui'
 
 export function TripDraftPage() {
   const { state, key } = useLocation()
@@ -38,6 +46,7 @@ function TripDraftWorkspace({ initialPrompt }: { initialPrompt: string }) {
 
   const inferredSaved = /\b(?:saved|bookmarked)\s+(?:places|destinations)\b|\bmy\s+bookmarks\b/i.test(prompt)
   const validRegion = regions?.some(({ slug }) => slug === selectedRegion) ? selectedRegion : ''
+  const hasPreview = response?.status === 'draft' && Boolean(account)
 
   useEffect(() => () => active.current?.abort(), [])
   useEffect(() => {
@@ -72,59 +81,79 @@ function TripDraftWorkspace({ initialPrompt }: { initialPrompt: string }) {
 
   return (
     <>
-      <header className="catalog-header">
-        <div className="container">
-          <Link className="text-link" to={withDestinationState('/trips', state)}><ArrowLeft size={17} aria-hidden="true" /> All trips</Link>
+      <header className={catalogHeader}>
+        <div className={pageContainer}>
+          <Link className={textLink} to={withDestinationState('/trips', state)}><ArrowLeft size={17} aria-hidden="true" /> All trips</Link>
           <h1>Draft a trip</h1>
-          <p>Tell Travel Buddy where you want to go, then review the stops before saving.</p>
+          <p className="mt-2 text-muted">Tell Travel Buddy where you want to go, then review the stops before saving.</p>
         </div>
       </header>
-      <div className="container catalog-results trip-draft-layout">
-        <section className="trip-panel" aria-labelledby="trip-preferences">
-          <h2 id="trip-preferences">Trip preferences</h2>
-          <form className="trip-form" onSubmit={(event) => void generate(event)}>
-            <label>
+      <div
+        className={`${pageContainer} ${catalogResults} grid grid-cols-1 items-start gap-[clamp(1.1rem,4vw,3rem)] ${
+          hasPreview
+            ? 'min-[721px]:grid-cols-[minmax(16rem,0.75fr)_minmax(0,1fr)]'
+            : 'min-[721px]:grid-cols-[minmax(0,41rem)] min-[721px]:justify-center'
+        }`}
+      >
+        <section className={`${tripPanel} block`} aria-labelledby="trip-preferences">
+          <h2 className="flex items-center gap-[0.45rem] text-[1.5rem]" id="trip-preferences">Trip preferences</h2>
+          <form className="mt-[0.9rem] grid grid-cols-1 justify-items-start gap-[0.7rem]" onSubmit={(event) => void generate(event)}>
+            <label className="grid w-full grid-cols-1 gap-[0.35rem] font-semibold">
               What would you like to plan?
-              <textarea value={prompt} onChange={(event) => setPrompt(event.currentTarget.value)}
-                maxLength={500} rows={4} placeholder="Plan a 3-day Kerala trip using my saved places" />
+              <textarea
+                className="textarea textarea-bordered w-full resize-y rounded-lg border-rule bg-paper px-[0.7rem] py-[0.6rem] text-base font-medium text-brand-900 focus:border-brand-600 focus:outline-none"
+                value={prompt}
+                onChange={(event) => setPrompt(event.currentTarget.value)}
+                maxLength={500}
+                rows={4}
+                placeholder="Plan a 3-day Kerala trip using my saved places"
+              />
             </label>
-            <label>
+            <label className="grid w-full grid-cols-1 gap-[0.35rem] font-semibold">
               State or union territory
-              <select value={validRegion} onChange={(event) => setSelectedRegion(event.currentTarget.value)}>
+              <select
+                className={`${tripSelect} w-full min-w-0`}
+                value={validRegion}
+                onChange={(event) => setSelectedRegion(event.currentTarget.value)}
+              >
                 <option value="">Use the region in my request</option>
                 {regions?.map(({ slug, name }) => <option key={slug} value={slug}>{name}</option>)}
               </select>
             </label>
-            <label>
+            <label className="grid w-full grid-cols-1 gap-[0.35rem] font-semibold">
               Days
-              <input name="day_count" type="number" min={1} max={7} placeholder="1 to 7" />
+              <input className={`${tripInput} w-24`} name="day_count" type="number" min={1} max={7} placeholder="1 to 7" />
             </label>
-            <label className="trip-draft-checkbox">
-              <input type="checkbox" checked={savedOnly ?? inferredSaved}
-                onChange={(event) => setSavedOnly(event.currentTarget.checked)} />
+            <label className="flex min-h-11 w-full cursor-pointer items-center gap-[0.55rem] font-semibold">
+              <input
+                className="checkbox checkbox-sm checkbox-primary rounded border-rule"
+                type="checkbox"
+                checked={savedOnly ?? inferredSaved}
+                onChange={(event) => setSavedOnly(event.currentTarget.checked)}
+              />
               Use only my saved places
             </label>
             {account ? (
-              <button className="button button--forest" type="submit" disabled={pending}>
+              <button className={btnForest} type="submit" disabled={pending}>
                 <Sparkles size={17} aria-hidden="true" /> {pending ? 'Drafting itinerary…' : 'Generate draft'}
               </button>
             ) : (
-              <Link className="button button--forest" to={signInFor(tripDraftPath)} state={{ prompt }}>
+              <Link className={btnForest} to={signInFor(tripDraftPath)} state={{ prompt }}>
                 Sign in to generate a draft
               </Link>
             )}
             {pending && <span className="sr-only" role="status">Drafting your itinerary</span>}
             {error && (
               <p role="alert">
-                {error === 401 ? <Link className="text-link" to={signInFor(tripDraftPath)} state={{ prompt }}>Sign in again to draft a trip</Link>
+                {error === 401 ? <Link className={textLink} to={signInFor(tripDraftPath)} state={{ prompt }}>Sign in again to draft a trip</Link>
                   : 'Couldn’t generate the draft. Try again, or create a trip manually.'}
               </p>
             )}
           </form>
         </section>
-        {response?.status === 'draft' && account
+        {hasPreview && account
           ? <TripDraftPreview key={requestId} draft={response} username={account.username} headingRef={heading} />
-          : response?.status === 'needs_input' && <p className="trip-notice" role="status">{response.message}</p>}
+          : response?.status === 'needs_input' && <p className={tripNotice} role="status">{response.message}</p>}
       </div>
     </>
   )
