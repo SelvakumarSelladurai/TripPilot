@@ -36,6 +36,18 @@ async def synthesize(
 ) -> GeminiAnswer | None:
     question_json = json.dumps(question, ensure_ascii=False)
     prompt = f'{{"question":{question_json},"catalog":{context_json}}}'
+    return await generate_structured(
+        settings=settings,
+        api_key=api_key,
+        prompt=prompt,
+        instruction=SYSTEM_INSTRUCTION,
+        output=GeminiAnswer,
+    )
+
+
+async def generate_structured[Output: BaseModel](
+    *, settings: Settings, api_key: str, prompt: str, instruction: str, output: type[Output]
+) -> Output | None:
     try:
         async with asyncio.timeout(settings.buddy_gemini_timeout_seconds):
             with genai.Client(
@@ -51,14 +63,14 @@ async def synthesize(
                         model=settings.buddy_gemini_model,
                         contents=prompt,
                         config=types.GenerateContentConfig(
-                            system_instruction=SYSTEM_INSTRUCTION,
+                            system_instruction=instruction,
                             response_mime_type="application/json",
-                            response_json_schema=GeminiAnswer.model_json_schema(),
+                            response_json_schema=output.model_json_schema(),
                             max_output_tokens=1024,
                         ),
                     )
         if response.candidates and response.candidates[0].finish_reason == types.FinishReason.STOP:
-            return GeminiAnswer.model_validate_json(response.text or "")
+            return output.model_validate_json(response.text or "")
     except TimeoutError:
         logger.info("Gemini timed out; using the catalog answer")
     except ValidationError:

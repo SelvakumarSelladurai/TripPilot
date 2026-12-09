@@ -106,3 +106,49 @@ def test_validates_trips_and_rejects_concurrent_stale_updates(catalog_client: Te
         assert catalog_client.get(path).json() == current
     finally:
         catalog_client.cookies.clear()
+
+
+def test_drafts_use_private_saved_places_and_save_only_after_review(
+    catalog_client: TestClient, catalog_settings: Settings
+) -> None:
+    client = catalog_client
+    sign_in(client, "draft_owner")
+    try:
+        for slug in ("munnar", "kochi", "ooty"):
+            assert client.put(f"/api/saved-destinations/{slug}", headers=HEADERS).status_code == 204
+        request = {"prompt": "Plan a 3-day Kerala trip using my saved places"}
+        assert client.post(f"{TRIPS}/draft", json=request).status_code == 403
+        response = client.post(f"{TRIPS}/draft", json=request, headers=HEADERS)
+        assert response.status_code == 200
+        draft = response.json()
+        assert draft["source"] == "catalog"
+        assert [[stop["slug"] for stop in day] for day in draft["days"]] == [
+            ["kochi"],
+            ["munnar"],
+            [],
+        ]
+        assert client.get(TRIPS).json() == []
+
+        with TestClient(create_app(catalog_settings)) as other:
+            sign_in(other, "draft_other")
+            result = other.post(f"{TRIPS}/draft", json=request, headers=HEADERS).json()
+            assert result["status"] == "needs_input"
+            assert "Save a destination first" in result["message"]
+
+        form = {"title": "My Kerala weekend", "day_count": 3}
+        for days in ([["kochi"]], [["unknown-place"], [], []], [["kochi", "kochi"], [], []]):
+            assert (
+                client.post(TRIPS, json={**form, "days": days}, headers=HEADERS).status_code == 422
+            )
+        assert client.get(TRIPS).json() == []
+
+        saved = client.post(
+            TRIPS, json={**form, "days": [["munnar", "kochi"], [], []]}, headers=HEADERS
+        )
+        assert saved.status_code == 201
+        assert saved.json()["stop_count"] == 2
+        trip = client.get(f"{TRIPS}/{saved.json()['id']}").json()
+        assert [stop["slug"] for stop in trip["days"][0]] == ["munnar", "kochi"]
+        assert trip["revision"] == 1
+    finally:
+        client.cookies.clear()

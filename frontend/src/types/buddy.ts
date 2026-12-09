@@ -6,6 +6,7 @@ export interface BuddyRequest {
 export interface BuddyResponse {
   message: string
   preserve_destination_context?: boolean
+  offer_trip_draft?: boolean
   guides: {
     slug: string
     name: string

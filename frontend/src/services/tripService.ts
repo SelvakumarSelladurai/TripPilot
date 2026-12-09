@@ -1,6 +1,6 @@
 import { apiRequest } from '@/services/apiClient'
 import { authHeaders } from '@/services/authService'
-import type { TripCreate, TripDetail, TripSummary, TripUpdate } from '@/types/trips'
+import type { TripCreate, TripDetail, TripDraftRequest, TripDraftResponse, TripSummary, TripUpdate } from '@/types/trips'
 
 const tripPath = (id: string) => '/trips/' + encodeURIComponent(id)
 
@@ -14,6 +14,10 @@ export function fetchTrip(id: string, signal: AbortSignal) {
 
 export function createTrip(body: TripCreate, signal: AbortSignal) {
   return apiRequest<TripSummary>('/trips', { method: 'POST', headers: authHeaders, body, signal })
+}
+
+export function draftTrip(body: TripDraftRequest, signal: AbortSignal) {
+  return apiRequest<TripDraftResponse>('/trips/draft', { method: 'POST', headers: authHeaders, body, signal })
 }
 
 export function updateTrip(id: string, body: TripUpdate, signal: AbortSignal) {

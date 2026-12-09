@@ -290,3 +290,4 @@
   .buddy-widget { --buddy-inline-offset: max(0.65rem, env(safe-area-inset-right)); }
   .buddy-widget-panel { width: calc(100% - var(--buddy-inline-offset) - 0.65rem); }
 }
+.buddy-draft-link { margin-top: 0.4rem; }

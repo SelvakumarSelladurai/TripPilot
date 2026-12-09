@@ -3,9 +3,12 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Response
 
 from app.api.account_access import AccountRoute, CurrentAccountDep, require_auth_header
-from app.api.deps import DatabaseDep
+from app.api.deps import DatabaseDep, SettingsDep
+from app.schemas.trip_drafts import TripDraft, TripDraftNeedsInput, TripDraftRequest
 from app.schemas.trips import TripCreate, TripDetail, TripSummary, TripUpdate
 from app.services import trips as service
+from app.services.destinations import DestinationCatalogUnavailable
+from app.services.trip_drafts import draft_trip
 
 router = APIRouter(prefix="/trips", tags=["trips"], route_class=AccountRoute)
 
@@ -16,10 +19,27 @@ def list_trips(db: DatabaseDep, account: CurrentAccountDep) -> list[TripSummary]
 
 
 @router.post(
+    "/draft",
+    summary="Draft an editable trip from catalog destinations",
+    dependencies=[Depends(require_auth_header)],
+)
+async def generate_trip_draft(
+    request: TripDraftRequest, db: DatabaseDep, account: CurrentAccountDep, settings: SettingsDep
+) -> TripDraft | TripDraftNeedsInput:
+    try:
+        return await draft_trip(db, account.id, request, settings)
+    except DestinationCatalogUnavailable:
+        raise HTTPException(503, "Destination catalog unavailable") from None
+
+
+@router.post(
     "", status_code=201, summary="Create a trip", dependencies=[Depends(require_auth_header)]
 )
 def create_trip(trip: TripCreate, db: DatabaseDep, account: CurrentAccountDep) -> TripSummary:
-    return service.create_trip(db, account.id, trip)
+    created = service.create_trip(db, account.id, trip)
+    if created is None:
+        raise HTTPException(422, "A destination does not exist in the catalog")
+    return created
 
 
 @router.get("/{trip_id}", summary="Get a trip and its itinerary")

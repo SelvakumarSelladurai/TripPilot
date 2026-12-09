@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { Link } from 'react-router'
 
+import { tripDraftPath } from '@/features/auth/signInNavigation'
 import { askBuddy } from '@/services/buddyService'
 import type { BuddyRequest, BuddyResponse } from '@/types/buddy'
 
@@ -103,6 +104,9 @@ export function BuddyChat({ panelOpen, onGuideNavigate }: {
             )}
             <h2 id={titleId}>{compact ? 'Where are you headed?' : 'Ask a travel question'}</h2>
             {compact && <p>Ask about places to visit, local food, or when to go in Tamil Nadu.</p>}
+            <Link className="text-link buddy-draft-link" to={tripDraftPath} onClick={onGuideNavigate}>
+              Draft an itinerary <ArrowUpRight size={16} aria-hidden="true" />
+            </Link>
           </div>
         )}
         {compact && turns.length > 0 && <h2 id={titleId} className="sr-only">Travel conversation</h2>}
@@ -131,6 +135,12 @@ export function BuddyChat({ panelOpen, onGuideNavigate }: {
                   {turn.answer ? (
                     <>
                       <p><span className="sr-only">Travel Buddy: </span>{turn.answer.message}</p>
+                      {turn.answer.offer_trip_draft && (
+                        <Link className="text-link buddy-draft-link" to={tripDraftPath}
+                          state={{ prompt: turn.request.message }} onClick={onGuideNavigate}>
+                          Review trip draft <ArrowUpRight size={16} aria-hidden="true" />
+                        </Link>
+                      )}
                       {turn.answer.guides.map((guide) => (
                         <div className="buddy-guide" key={guide.slug}>
                           <h3>{guide.name}</h3>

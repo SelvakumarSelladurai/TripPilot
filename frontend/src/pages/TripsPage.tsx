@@ -1,7 +1,8 @@
-import { ArrowRight, CalendarDays, ListPlus, Map, Plus } from 'lucide-react'
+import { ArrowRight, CalendarDays, ListPlus, Map, Plus, Sparkles } from 'lucide-react'
 import type { SubmitEvent } from 'react'
 import { Link, useLoaderData, useNavigate, useSearchParams } from 'react-router'
 
+import { tripDraftPath } from '@/features/auth/signInNavigation'
 import { useGetDestinationQuery } from '@/features/destinations/destinationsApi'
 import { withDestinationState } from '@/features/destinations/search'
 import { useDestinationRegion } from '@/features/destinations/useDestinationRegion'
@@ -49,6 +50,9 @@ export function TripsPage() {
         <div className="container">
           <h1>Your trips</h1>
           <p>Organize destinations into day-by-day itineraries.</p>
+          <Link className="text-link trip-draft-entry" to={withDestinationState(tripDraftPath, state)}>
+            <Sparkles size={17} aria-hidden="true" /> Draft with Travel Buddy
+          </Link>
         </div>
       </header>
       <div className="container catalog-results">

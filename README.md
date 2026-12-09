@@ -181,6 +181,22 @@ Trip mutations require `X-TripPilot-Auth: 1`. Each itinerary supports up to 30 d
 30 destinations per day. A destination may appear on different days. Updates are atomic and
 return HTTP 409 if another request has already updated the submitted revision.
 
+### Draft a trip with Travel Buddy
+
+Ask Buddy for an itinerary, such as “Plan a 3-day Kerala trip using my saved places,” then
+choose **Review trip draft**. The draft is also available from **Trips**. Pick a state or union
+territory if the request is ambiguous, and review, reorder, or remove stops before saving.
+Drafts cover one region and one to seven days. With fewer qualifying places, some days may
+remain open. The saved-only option uses the signed-in account’s bookmarks within that region.
+
+`POST /api/trips/draft` requires a signed-in session and `X-TripPilot-Auth: 1`. It returns
+canonical catalog stops without creating a trip. When enabled, Gemini receives the preferences
+and a bounded set of catalog candidates. The backend validates its ordered slugs against the
+retrieved set. If Gemini is unavailable or returns invalid output, TripPilot provides a catalog
+draft. Saving sends the edited itinerary as the optional `days` field of `POST /api/trips`,
+which creates the trip and its stops atomically. Trip Drafts reuse the existing Buddy Gemini
+settings. [Google Gen AI structured output](https://googleapis.github.io/python-genai/#json-response-schema)
+
 ## Database migrations and catalog
 
 On startup, the backend runs the SQL files in `backend/app/db/migrations/` in filename order.
@@ -355,3 +371,4 @@ trippilot/
 - **Phase 7** — username accounts and cookie-backed sessions ✅
 - **Phase 8** — account-scoped saved destinations ✅
 - **Phase 9** — private, day-by-day trip itineraries ✅
+- **Phase 10** — editable, catalog-grounded trip drafts with Travel Buddy ✅

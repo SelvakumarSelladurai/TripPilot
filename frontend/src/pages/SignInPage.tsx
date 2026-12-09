@@ -3,7 +3,7 @@ import { useState, type SubmitEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 
 import { AuthLayout } from '@/features/auth/AuthLayout'
-import { afterSignIn } from '@/features/auth/signInNavigation'
+import { afterSignIn, draftPromptFrom, tripDraftPath } from '@/features/auth/signInNavigation'
 import { savedDestinationsApi } from '@/features/savedDestinations/savedDestinationsApi'
 import { tripsApi } from '@/features/trips/tripsApi'
 import { useAppDispatch } from '@/hooks/store'
@@ -26,9 +26,10 @@ export function SignInPage({ creating = false }: { creating?: boolean }) {
   usePageTitle(title)
   const navigate = useNavigate()
   const dispatch = useAppDispatch()
-  const { search } = useLocation()
+  const { search, state } = useLocation()
   const next = afterSignIn(search)
   const continuation = next === '/account' ? '' : '?' + new URLSearchParams({ next })
+  const continuationState = next === tripDraftPath ? { prompt: draftPromptFrom(state) } : undefined
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -50,13 +51,13 @@ export function SignInPage({ creating = false }: { creating?: boolean }) {
         await signIn(credentials)
       } catch (error) {
         if (!creating) throw error
-        await navigate('/login' + continuation, { replace: true })
+        await navigate('/login' + continuation, { replace: true, state: continuationState })
         return
       }
       form.reset()
       dispatch(savedDestinationsApi.util.resetApiState())
       dispatch(tripsApi.util.resetApiState())
-      await navigate(next, { replace: true })
+      await navigate(next, { replace: true, state: continuationState })
     } catch (error) {
       setError(accountError(error))
     } finally {
@@ -97,7 +98,8 @@ export function SignInPage({ creating = false }: { creating?: boolean }) {
         </button>
       </form>
       <div className="auth-secondary">
-        <Link className="button button--nav" to={(creating ? '/login' : '/register') + continuation}>
+        <Link className="button button--nav" to={(creating ? '/login' : '/register') + continuation}
+          state={continuationState}>
           {creating ? 'Already have an account? Sign in' : 'Create an account'}
         </Link>
         {!creating && <Link className="text-link" to="/destinations">Continue as a guest</Link>}

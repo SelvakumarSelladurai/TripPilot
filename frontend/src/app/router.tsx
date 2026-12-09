@@ -73,6 +73,12 @@ export const router = createBrowserRouter([
         hydrateFallbackElement: <p className="container section-space" role="status">Checking your session…</p>,
       },
       {
+        path: 'trips/draft',
+        lazy: async () => ({ Component: (await import('@/pages/TripDraftPage')).TripDraftPage }),
+        loader: ({ request }) => getCurrentAccount(request.signal),
+        hydrateFallbackElement: <p className="container section-space" role="status">Checking your session…</p>,
+      },
+      {
         path: 'trips/:id',
         lazy: async () => ({ Component: (await import('@/pages/TripDetailPage')).TripDetailPage }),
         loader: requireTripAccount,

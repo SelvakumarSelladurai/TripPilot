@@ -9,9 +9,14 @@ def list_trips(db: Database, account_id: int) -> list[TripSummary]:
     return [TripSummary.model_validate(row) for row in trips.list_trips(db, account_id)]
 
 
-def create_trip(db: Database, account_id: int, trip: TripCreate) -> TripSummary:
-    trip_id = trips.create_trip(db, account_id, trip.title, trip.day_count)
-    return TripSummary(id=trip_id, title=trip.title, day_count=trip.day_count, stop_count=0)
+def create_trip(db: Database, account_id: int, trip: TripCreate) -> TripSummary | None:
+    days = trip.days if trip.days is not None else [[] for _ in range(trip.day_count)]
+    trip_id = trips.create_trip(db, account_id, trip.title, days)
+    if trip_id is None:
+        return None
+    return TripSummary(
+        id=trip_id, title=trip.title, day_count=trip.day_count, stop_count=sum(map(len, days))
+    )
 
 
 def get_trip(db: Database, account_id: int, trip_id: UUID) -> TripDetail | None:

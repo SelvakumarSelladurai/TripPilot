@@ -1,13 +1,17 @@
+import asyncio
 from collections.abc import Iterator
 from uuid import uuid4
 
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from psycopg import sql
+from pydantic import SecretStr
 
 from app.core.config import Settings
 from app.db.database import Database
 from app.main import create_app
+from app.services import buddy_gemini
 
 
 class FakeDatabase:
@@ -87,3 +91,42 @@ def client(settings: Settings, fake_db: FakeDatabase) -> Iterator[TestClient]:
     app = create_app(settings=settings, database=fake_db)  # type: ignore[arg-type]
     with TestClient(app) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def gemini(settings: Settings, monkeypatch: pytest.MonkeyPatch):
+    settings.buddy_gemini_enabled = True
+    settings.gemini_api_key = SecretStr("test-gemini-key")
+    settings.buddy_gemini_model = "test-gemini-model"
+    real_client = buddy_gemini.genai.Client
+    requests: list[httpx2.Request] = []
+
+    def install(*, text: str = "", status: int = 200, delay: float = 0, finish: str = "STOP"):
+        async def respond(request: httpx2.Request) -> httpx2.Response:
+            requests.append(request)
+            if delay:
+                await asyncio.sleep(delay)
+            if status != 200:
+                return httpx2.Response(
+                    status, json={"error": {"code": status, "message": "private provider details"}}
+                )
+            return httpx2.Response(
+                200,
+                json={
+                    "candidates": [
+                        {
+                            "finishReason": finish,
+                            "content": {"role": "model", "parts": [{"text": text}]},
+                        }
+                    ]
+                },
+            )
+
+        def make_client(**kwargs):
+            kwargs["http_options"].async_client_args = {"transport": httpx2.MockTransport(respond)}
+            return real_client(**kwargs)
+
+        monkeypatch.setattr(buddy_gemini.genai, "Client", make_client)
+        return requests
+
+    return install
