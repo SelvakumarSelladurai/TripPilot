@@ -1,7 +1,8 @@
-import { ArrowRight, CalendarDays, ListPlus, Map, Plus } from 'lucide-react'
+import { ArrowRight, CalendarDays, ListPlus, Map, Plus, Sparkles } from 'lucide-react'
 import type { SubmitEvent } from 'react'
 import { Link, useLoaderData, useNavigate, useSearchParams } from 'react-router'
 
+import { tripDraftPath } from '@/features/auth/signInNavigation'
 import { useGetDestinationQuery } from '@/features/destinations/destinationsApi'
 import { withDestinationState } from '@/features/destinations/search'
 import { useDestinationRegion } from '@/features/destinations/useDestinationRegion'
@@ -9,8 +10,16 @@ import { TripFailure } from '@/features/trips/TripFeedback'
 import { useCreateTripMutation, useGetTripsQuery } from '@/features/trips/tripsApi'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import type { Account } from '@/types/auth'
-
-import '@/features/trips/trips.css'
+import {
+  btnForest,
+  catalogHeader,
+  catalogResults,
+  pageContainer,
+  textLink,
+  tripInput,
+  tripNotice,
+  tripPanel,
+} from '@/utils/ui'
 
 export function TripsPage() {
   const { username } = useLoaderData<Account>()
@@ -45,55 +54,86 @@ export function TripsPage() {
 
   return (
     <>
-      <header className="catalog-header">
-        <div className="container">
+      <header className={catalogHeader}>
+        <div className={pageContainer}>
           <h1>Your trips</h1>
-          <p>Organize destinations into day-by-day itineraries.</p>
+          <p className="mt-2 text-muted">Organize destinations into day-by-day itineraries.</p>
+          <Link className={`${textLink} mt-3`} to={withDestinationState(tripDraftPath, state)}>
+            <Sparkles size={17} aria-hidden="true" /> Draft with Travel Buddy
+          </Link>
         </div>
       </header>
-      <div className="container catalog-results">
+      <div className={`${pageContainer} ${catalogResults}`}>
         {destination && (
-          <div className="trip-notice">
+          <div className={tripNotice}>
             <ListPlus size={20} aria-hidden="true" />
             <p>Choose or create a trip for <strong>{destination.name_en}</strong>.</p>
-            <Link className="text-link" to={withDestinationState('/trips', state)}>Clear selection</Link>
+            <Link className={`${textLink} ms-auto`} to={withDestinationState('/trips', state)}>Clear selection</Link>
           </div>
         )}
-        <div className="trip-layout">
+        <div className="grid grid-cols-1 items-start gap-[clamp(1.2rem,4vw,3.25rem)] min-[721px]:grid-cols-[minmax(0,1fr)_minmax(16rem,0.49fr)]">
           <section aria-labelledby="trip-list-title">
             <h2 id="trip-list-title">Itineraries</h2>
             {isError ? (
               <TripFailure heading="Couldn’t load trips" status={'status' in error ? error.status : undefined} retry={refetch} />
-            ) : !trips ? <p className="trip-empty" role="status">Loading trips…</p>
-              : trips.length ? (
-                <ul className="trip-list">
-                  {trips.map((trip) => (
-                    <li key={trip.id}>
-                      <Link className="trip-card" to={tripUrl(trip.id)}>
-                        <CalendarDays size={24} aria-hidden="true" />
-                        <span>
-                          <strong>{trip.title}</strong>
-                          <small>{trip.day_count} {trip.day_count === 1 ? 'day' : 'days'} · {trip.stop_count} {trip.stop_count === 1 ? 'stop' : 'stops'}</small>
-                        </span>
-                        <ArrowRight size={19} aria-hidden="true" />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div className="trip-empty">
-                  <Map size={24} aria-hidden="true" />
-                  <p>No trips yet. Create one to start planning.</p>
-                </div>
-              )}
+            ) : !trips ? (
+              <p className="mt-4 flex items-center gap-[0.6rem] rounded-panel border border-rule bg-sand p-[1.2rem] text-muted" role="status">
+                Loading trips…
+              </p>
+            ) : trips.length ? (
+              <ul className="mt-4 grid gap-[0.8rem]">
+                {trips.map((trip) => (
+                  <li key={trip.id}>
+                    <Link
+                      className="card grid min-h-[5.2rem] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-[0.85rem] rounded-panel border border-rule bg-paper px-4 py-[0.95rem] text-brand-900 transition-colors hover:border-brand-600 hover:bg-brand-50"
+                      to={tripUrl(trip.id)}
+                    >
+                      <CalendarDays size={24} aria-hidden="true" />
+                      <span>
+                        <strong className="block text-[1.1rem] wrap-anywhere">{trip.title}</strong>
+                        <small className="text-muted">
+                          {trip.day_count} {trip.day_count === 1 ? 'day' : 'days'} · {trip.stop_count} {trip.stop_count === 1 ? 'stop' : 'stops'}
+                        </small>
+                      </span>
+                      <ArrowRight size={19} aria-hidden="true" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="mt-4 flex items-center gap-[0.6rem] rounded-panel border border-rule bg-sand p-[1.2rem] text-muted [&>svg]:shrink-0 [&>svg]:text-brand-700">
+                <Map size={24} aria-hidden="true" />
+                <p>No trips yet. Create one to start planning.</p>
+              </div>
+            )}
           </section>
-          <section className="trip-panel" aria-labelledby="create-trip-title">
-            <h2 id="create-trip-title">New trip</h2>
-            <form className="trip-form" onSubmit={(event) => void createTrip(event)}>
-              <label>Trip name <input name="title" placeholder="Weekend in the Nilgiris" required maxLength={80}
-                onInput={(event) => event.currentTarget.setCustomValidity('')} /></label>
-              <label>Days <input name="day_count" type="number" min={1} max={30} required defaultValue={1} /></label>
-              <button className="button button--forest" type="submit" disabled={creation.isLoading}>
+          <section className={`${tripPanel} block`} aria-labelledby="create-trip-title">
+            <h2 className="flex items-center gap-[0.45rem] text-[1.5rem]" id="create-trip-title">New trip</h2>
+            <form className="mt-[0.9rem] grid justify-items-start gap-[0.7rem]" onSubmit={(event) => void createTrip(event)}>
+              <label className="grid w-full gap-[0.35rem] font-semibold">
+                Trip name
+                <input
+                  className={`${tripInput} w-full`}
+                  name="title"
+                  placeholder="Weekend in the Nilgiris"
+                  required
+                  maxLength={80}
+                  onInput={(event) => event.currentTarget.setCustomValidity('')}
+                />
+              </label>
+              <label className="grid w-full gap-[0.35rem] font-semibold">
+                Days
+                <input
+                  className={`${tripInput} w-24`}
+                  name="day_count"
+                  type="number"
+                  min={1}
+                  max={30}
+                  required
+                  defaultValue={1}
+                />
+              </label>
+              <button className={btnForest} type="submit" disabled={creation.isLoading}>
                 <Plus size={17} aria-hidden="true" /> {creation.isLoading ? 'Creating trip…' : 'Create trip'}
               </button>
               {creation.isError && <p role="alert">Couldn’t create the trip. Try again.</p>}

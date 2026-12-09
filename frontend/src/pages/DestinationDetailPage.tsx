@@ -11,6 +11,7 @@ import { SaveDestinationButton } from '@/features/savedDestinations/SaveDestinat
 import { AddToTripLink } from '@/features/trips/AddToTripLink'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { NotFoundPage } from '@/pages/NotFoundPage'
+import { pageContainer, placeLabel, sectionSpace, textLink } from '@/utils/ui'
 
 const sections = [
   { key: 'top_attractions', title: 'Top attractions', icon: Compass },
@@ -21,6 +22,9 @@ const sections = [
   { key: 'local_experiences', title: 'Local experiences', icon: TicketCheck },
   { key: 'practical_travel_tips', title: 'Practical travel tips', icon: Waypoints },
 ] as const
+
+const anchorPillClass =
+  'inline-flex min-h-[2.4rem] items-center rounded-full border border-rule px-[0.95rem] py-[0.45rem] text-[0.83rem] font-bold text-brand-700 hover:border-brand-600'
 
 export function DestinationDetailPage() {
   const { slug = '' } = useParams()
@@ -42,7 +46,7 @@ export function DestinationDetailPage() {
     if (error && 'status' in error && (error.status === 404 || error.status === 422)) {
       return <NotFoundPage destination />
     }
-    return <div className="container section-space"><DestinationFailure detail retry={refetch} /></div>
+    return <div className={`${pageContainer} ${sectionSpace}`}><DestinationFailure detail retry={refetch} /></div>
   }
   if (!destination) return null
   const availableSections = sections.filter(({ key }) => destination.highlights[key].length > 0)
@@ -51,61 +55,92 @@ export function DestinationDetailPage() {
 
   return (
     <>
-      <div className="container detail-top">
-        <Link to={destinationSearchUrl('', undefined, destination.state)} className="text-link">
+      <div className={`${pageContainer} pt-[1.45rem]`}>
+        <Link to={destinationSearchUrl('', undefined, destination.state)} className={textLink}>
           <ArrowLeft size={18} aria-hidden="true" /> All destinations
         </Link>
-        <p className="place-label"><MapPin size={16} aria-hidden="true" /> {destination.district}</p>
-        <h1>{destination.name_en}</h1>
-        {destination.name_ta && <p className="tamil detail-tamil" lang="ta">{destination.name_ta}</p>}
-        <div className="destination-actions">
-          <SaveDestinationButton key={destination.slug} destination={destination} />
+        <p className={`${placeLabel} mt-[1.45rem]`}><MapPin size={16} aria-hidden="true" /> {destination.district}</p>
+        <h1 className="mt-[0.45rem] wrap-anywhere">{destination.name_en}</h1>
+        {destination.name_ta && <p className="font-tamil mt-[0.42rem] text-[clamp(1.05rem,2vw,1.5rem)] text-muted" lang="ta">{destination.name_ta}</p>}
+        <div className="mt-[0.85rem] flex w-fit flex-wrap items-start gap-[0.55rem]">
+          <SaveDestinationButton key={destination.slug} destination={destination} className="m-0" />
           <AddToTripLink slug={destination.slug} name={destination.name_en} state={destination.state} />
         </div>
         {photo && (
-          <figure className="detail-photo">
-            <div className="detail-photo__image"><DestinationPhoto slug={slug} variant="detail" /></div>
-            <figcaption><Link to={`/about#photo-${slug}`} className="text-link">Photo credit</Link></figcaption>
+          <figure className="mt-[1.45rem]">
+            <div className="h-[clamp(15rem,43vw,31rem)] overflow-hidden rounded-panel bg-brand-100">
+              <DestinationPhoto slug={slug} variant="detail" />
+            </div>
+            <figcaption className="flex justify-end text-[0.82rem]">
+              <Link to={`/about#photo-${slug}`} className={textLink}>Photo credit</Link>
+            </figcaption>
           </figure>
         )}
       </div>
-      <div className="container detail-body">
+      <div className={`${pageContainer} grid grid-cols-1 items-start gap-[clamp(1rem,4vw,3.25rem)] pt-[clamp(1.2rem,3vw,3rem)] pb-section min-[921px]:grid-cols-[minmax(0,1fr)_minmax(15rem,0.36fr)] has-[>article:only-child]:grid-cols-1`}>
         <article>
-          <p className="detail-intro">{destination.description}</p>
-          <nav className="detail-links" aria-label="On this page">
-            {destination.best_time_to_visit && <Link to="#best-time">Best time to visit</Link>}
-            {availableSections.map(({ key, title }) => <Link key={key} to={`#${key}`}>{title}</Link>)}
+          <p className="max-w-[49rem] text-[clamp(1.1rem,2vw,1.44rem)] leading-[1.55] text-ink">{destination.description}</p>
+          <nav className="mt-[1.35rem] mb-[1.8rem] flex flex-wrap gap-[0.45rem]" aria-label="On this page">
+            {destination.best_time_to_visit && <Link className={anchorPillClass} to="#best-time">Best time to visit</Link>}
+            {availableSections.map(({ key, title }) => <Link className={anchorPillClass} key={key} to={`#${key}`}>{title}</Link>)}
           </nav>
-          <div className="highlight-grid">
+          <div className="grid grid-cols-1 gap-4 min-[601px]:grid-cols-2">
             {availableSections.map(({ key, title, icon: Icon }) => (
-              <section key={key} id={key} tabIndex={-1} aria-labelledby={`heading-${key}`} className="highlight-panel">
-                <Icon size={23} aria-hidden="true" />
-                <h2 id={`heading-${key}`}>{title}</h2>
-                <ul>{destination.highlights[key].map((item) => <li key={item}>{item}</li>)}</ul>
+              <section
+                key={key}
+                id={key}
+                tabIndex={-1}
+                aria-labelledby={`heading-${key}`}
+                className="card block scroll-mt-4 rounded-panel border border-rule bg-paper p-[clamp(1.25rem,2.4vw,1.8rem)]"
+              >
+                <Icon className="text-brand-600" size={23} aria-hidden="true" />
+                <h2 className="mt-[0.8rem] mb-[0.7rem] text-[clamp(1.5rem,2.2vw,2rem)]" id={`heading-${key}`}>{title}</h2>
+                <ul className="list-disc space-y-[0.42rem] pl-[1.15rem] text-muted">
+                  {destination.highlights[key].map((item) => <li key={item}>{item}</li>)}
+                </ul>
               </section>
             ))}
           </div>
         </article>
-        {hasVisitPanel && <aside className="visit-panel" id="best-time" tabIndex={-1} aria-labelledby="visit-panel-title">
-          {destination.best_time_to_visit && (
-            <>
-              <CalendarDays size={26} aria-hidden="true" />
-              <h2 id="visit-panel-title">Best time to visit</h2>
-              <p>{destination.best_time_to_visit}</p>
-            </>
-          )}
-          {destination.aliases.length > 0 && (
-            <>
-              {destination.best_time_to_visit ? <h3>Also known as</h3> : <h2 id="visit-panel-title">Also known as</h2>}
-              <ul className="alias-list">
-                {destination.aliases.map((alias) => {
-                  const tamil = /\p{Script=Tamil}/u.test(alias)
-                  return <li key={alias} lang={tamil ? 'ta' : undefined} className={tamil ? 'tamil' : undefined}>{alias}</li>
-                })}
-              </ul>
-            </>
-          )}
-        </aside>}
+        {hasVisitPanel && (
+          <aside
+            className="card row-start-1 block scroll-mt-4 rounded-panel border border-rule bg-brand-50 p-[clamp(1.25rem,2.4vw,1.8rem)] min-[921px]:row-start-auto"
+            id="best-time"
+            tabIndex={-1}
+            aria-labelledby="visit-panel-title"
+          >
+            {destination.best_time_to_visit && (
+              <>
+                <CalendarDays className="text-brand-600" size={26} aria-hidden="true" />
+                <h2 className="mt-[0.8rem] mb-[0.7rem] text-[clamp(1.5rem,2.2vw,2rem)]" id="visit-panel-title">Best time to visit</h2>
+                <p>{destination.best_time_to_visit}</p>
+              </>
+            )}
+            {destination.aliases.length > 0 && (
+              <>
+                {destination.best_time_to_visit ? (
+                  <h3 className="mt-6 mb-[0.7rem] font-sans text-[0.95rem] font-extrabold">Also known as</h3>
+                ) : (
+                  <h2 className="mt-[0.8rem] mb-[0.7rem] text-[clamp(1.5rem,2.2vw,2rem)]" id="visit-panel-title">Also known as</h2>
+                )}
+                <ul className="flex flex-wrap gap-[0.35rem]">
+                  {destination.aliases.map((alias) => {
+                    const tamil = /\p{Script=Tamil}/u.test(alias)
+                    return (
+                      <li
+                        key={alias}
+                        lang={tamil ? 'ta' : undefined}
+                        className={`badge h-auto rounded-[0.3rem] border border-rule bg-paper px-[0.55rem] py-[0.3rem] text-[0.85rem] font-normal text-ink ${tamil ? 'font-tamil' : ''}`}
+                      >
+                        {alias}
+                      </li>
+                    )
+                  })}
+                </ul>
+              </>
+            )}
+          </aside>
+        )}
       </div>
     </>
   )

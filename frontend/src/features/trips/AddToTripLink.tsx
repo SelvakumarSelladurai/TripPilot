@@ -4,6 +4,7 @@ import { Await, Link, useOutletContext } from 'react-router'
 
 import { withDestinationState } from '@/features/destinations/search'
 import type { Account } from '@/types/auth'
+import { btnNav } from '@/utils/ui'
 
 export function AddToTripLink({ slug, name, state }: { slug: string; name: string; state: string }) {
   const account = useOutletContext<Promise<Account | null>>()
@@ -13,7 +14,7 @@ export function AddToTripLink({ slug, name, state }: { slug: string; name: strin
     <Suspense fallback={null}>
       <Await resolve={account}>
         {(session: Account | null) => session && (
-          <Link className="button button--nav" to={path} aria-label={`Add ${name} to a trip`}>
+          <Link className={btnNav} to={path} aria-label={`Add ${name} to a trip`}>
             <ListPlus size={17} aria-hidden="true" /> Add to trip
           </Link>
         )}

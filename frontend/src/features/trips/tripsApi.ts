@@ -1,8 +1,8 @@
 import { createApi, fakeBaseQuery } from '@reduxjs/toolkit/query/react'
 
 import { ApiError } from '@/services/apiClient'
-import { createTrip, deleteTrip, fetchTrip, fetchTrips, updateTrip } from '@/services/tripService'
-import type { TripCreate, TripDetail, TripSummary, TripUpdate } from '@/types/trips'
+import { createTrip, deleteTrip, disableTripShare, enableTripShare, fetchTrip, fetchTripShare, fetchTrips, updateTrip } from '@/services/tripService'
+import type { TripCreate, TripDetail, TripShare, TripSummary, TripUpdate } from '@/types/trips'
 
 type TripRequestError = { status: number | 'network' }
 type TripKey = { username: string; id: string }
@@ -24,12 +24,13 @@ async function command(load: () => Promise<void>) {
 
 const listTag = (username: string) => ({ type: 'TripList' as const, id: username })
 const tripTag = ({ username, id }: TripKey) => ({ type: 'Trip' as const, id: `${username}/${id}` })
+const tripShareTag = ({ username, id }: TripKey) => ({ type: 'TripShare' as const, id: `${username}/${id}` })
 
 export const tripsApi = createApi({
   reducerPath: 'tripsApi',
   baseQuery: fakeBaseQuery<TripRequestError>(),
   keepUnusedDataFor: 0,
-  tagTypes: ['Trip', 'TripList'],
+  tagTypes: ['Trip', 'TripList', 'TripShare'],
   endpoints: (build) => ({
     getTrips: build.query<TripSummary[], string>({
       queryFn: (_, { signal }) => request(() => fetchTrips(signal)),
@@ -52,7 +53,22 @@ export const tripsApi = createApi({
       queryFn: ({ id }, { signal }) => command(() => deleteTrip(id, signal)),
       invalidatesTags: (_, error, { username }) => error ? [] : [listTag(username)],
     }),
+    getTripShare: build.query<TripShare, TripKey>({
+      queryFn: ({ id }, { signal }) => request(() => fetchTripShare(id, signal)),
+      providesTags: (_, __, key) => [tripShareTag(key)],
+    }),
+    setTripSharing: build.mutation<TripShare, TripKey & { enabled: boolean }>({
+      queryFn: ({ id, enabled }, { signal }) => request(async () => {
+        if (enabled) return enableTripShare(id, signal)
+        await disableTripShare(id, signal)
+        return { token: null }
+      }),
+      invalidatesTags: (_, error, key) => error ? [] : [tripShareTag(key)],
+    }),
   }),
 })
 
-export const { useGetTripsQuery, useGetTripQuery, useCreateTripMutation, useUpdateTripMutation, useDeleteTripMutation } = tripsApi
+export const {
+  useGetTripsQuery, useGetTripQuery, useCreateTripMutation, useUpdateTripMutation, useDeleteTripMutation,
+  useGetTripShareQuery, useSetTripSharingMutation,
+} = tripsApi

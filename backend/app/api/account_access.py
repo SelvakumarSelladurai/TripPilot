@@ -18,6 +18,9 @@ SessionCookie = Annotated[str | None, Cookie(alias=COOKIE_NAME)]
 
 
 class AccountRoute(APIRoute):
+    invalid_input_detail = "Invalid account input"
+    unavailable_detail = "Account service unavailable"
+
     def get_route_handler(self) -> Callable[[Request], Awaitable[Response]]:
         handler = super().get_route_handler()
 
@@ -26,13 +29,13 @@ class AccountRoute(APIRoute):
                 response = await handler(request)
             except RequestValidationError:
                 return JSONResponse(
-                    {"detail": "Invalid account input"},
+                    {"detail": self.invalid_input_detail},
                     status_code=422,
                     headers={"Cache-Control": "no-store"},
                 )
             except OperationalError:
                 raise HTTPException(
-                    503, "Account service unavailable", headers={"Cache-Control": "no-store"}
+                    503, self.unavailable_detail, headers={"Cache-Control": "no-store"}
                 ) from None
             except HTTPException as exc:
                 exc.headers = {**(exc.headers or {}), "Cache-Control": "no-store"}

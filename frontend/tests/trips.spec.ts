@@ -2,15 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { expect, test } from '@playwright/test'
 
-async function accountRequest(request: () => Promise<number>) {
-  let status = 429
-  // The shared Compose stack permits five login or registration requests per minute after its burst.
-  await expect.poll(async () => {
-    status = await request()
-    return status
-  }, { intervals: [12_500], timeout: 27_000 }).not.toBe(429)
-  return status
-}
+import { accountRequest } from './accountRequests'
 
 test('plans a trip from saved places and guides, reorders and moves stops, and persists edits', async ({ page }) => {
   const username = `planner_${randomUUID().slice(0, 8)}`
