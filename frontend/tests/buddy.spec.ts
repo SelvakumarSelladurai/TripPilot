@@ -1,4 +1,6 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+
+import { test } from './destinationMapFixture'
 
 test('answers an alias question and follow-up with a link to the canonical guide', async ({ page }) => {
   const errors: string[] = []

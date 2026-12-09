@@ -290,6 +290,11 @@ Commons. The About page shows each source, author and license, including for res
 under share-alike terms.
 [Photography credits manifest](frontend/src/assets/photos/credits.json)
 
+Destination guides show a location map using the OpenStreetMap embed. The map loads as it
+approaches the viewport and links to the full map. Bundled map centres use Wikimedia destination
+coordinates. A guide without coordinates links directly to an OpenStreetMap search.
+[OpenStreetMap embed](https://wiki.openstreetmap.org/wiki/Export)
+
 ## Quality checks
 
 ```bash

@@ -1,4 +1,6 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+
+import { test } from './destinationMapFixture'
 
 test('opens over the catalog and keeps the conversation across closing and navigation', async ({ page }) => {
   await page.goto('/destinations')
