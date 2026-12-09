@@ -20,6 +20,7 @@ TripTitle = Annotated[
 ]
 Slug = Annotated[str, StringConstraints(pattern=SLUG_PATTERN, max_length=SLUG_MAX_LENGTH)]
 Day = Annotated[list[Slug], Field(max_length=30)]
+ShareToken = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$", max_length=43)]
 
 
 def unique_stops(value: list[Day]) -> list[Day]:
@@ -53,11 +54,14 @@ class TripUpdate(BaseModel):
     days: TripDays
 
 
-class TripSummary(BaseModel):
-    id: UUID
+class TripOverview(BaseModel):
     title: str
     day_count: int
     stop_count: int
+
+
+class TripSummary(TripOverview):
+    id: UUID
 
 
 class TripStop(BaseModel):
@@ -66,6 +70,19 @@ class TripStop(BaseModel):
     state: str
 
 
-class TripDetail(TripSummary):
-    revision: int
+class TripItinerary(TripOverview):
     days: list[list[TripStop]]
+
+
+class TripDetail(TripSummary, TripItinerary):
+    revision: int
+
+
+class TripShare(BaseModel):
+    token: ShareToken | None
+
+
+class ResolveTripShare(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    token: ShareToken

@@ -197,6 +197,25 @@ draft. Saving sends the edited itinerary as the optional `days` field of `POST /
 which creates the trip and its stops atomically. Trip Drafts reuse the existing Buddy Gemini
 settings. [Google Gen AI structured output](https://googleapis.github.io/python-genai/#json-response-schema)
 
+### Share or print a trip
+
+Open a trip and choose **Share trip** to create a read-only link. Anyone with the link can view
+the title and current itinerary without an account. The shared page links to destination guides
+and includes a print button. **Turn off sharing** blocks future loads of that link. Re-enabling
+sharing creates a new link. **Print view** opens the same day-by-day layout privately.
+
+| Endpoint | Behavior |
+| --- | --- |
+| `GET /api/trips/{id}/share` | Read the owner’s current share token, or null if private |
+| `PUT /api/trips/{id}/share` | Enable sharing and return the active token |
+| `DELETE /api/trips/{id}/share` | Revoke the current share link |
+| `POST /api/shared-trips/resolve` | Read the public itinerary for an active token |
+
+Share settings require the owner’s session. Mutations require `X-TripPilot-Auth: 1`. The
+public resolver returns the title, day and stop counts, and ordered catalog stops. Share links
+keep the token in the URL fragment and the browser sends it to the resolver in the request
+body. Responses use `Cache-Control: no-store`.
+
 ## Database migrations and catalog
 
 On startup, the backend runs the SQL files in `backend/app/db/migrations/` in filename order.
@@ -372,3 +391,4 @@ trippilot/
 - **Phase 8** — account-scoped saved destinations ✅
 - **Phase 9** — private, day-by-day trip itineraries ✅
 - **Phase 10** — editable, catalog-grounded trip drafts with Travel Buddy ✅
+- **Phase 11** — revocable trip links and printable itineraries ✅

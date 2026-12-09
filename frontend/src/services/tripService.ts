@@ -1,6 +1,6 @@
 import { apiRequest } from '@/services/apiClient'
 import { authHeaders } from '@/services/authService'
-import type { TripCreate, TripDetail, TripDraftRequest, TripDraftResponse, TripSummary, TripUpdate } from '@/types/trips'
+import type { TripCreate, TripDetail, TripDraftRequest, TripDraftResponse, TripItinerary, TripShare, TripSummary, TripUpdate } from '@/types/trips'
 
 const tripPath = (id: string) => '/trips/' + encodeURIComponent(id)
 
@@ -26,4 +26,22 @@ export function updateTrip(id: string, body: TripUpdate, signal: AbortSignal) {
 
 export function deleteTrip(id: string, signal: AbortSignal) {
   return apiRequest<void>(tripPath(id), { method: 'DELETE', headers: authHeaders, signal })
+}
+
+export function fetchTripShare(id: string, signal: AbortSignal) {
+  return apiRequest<TripShare>(tripPath(id) + '/share', { signal })
+}
+
+export function enableTripShare(id: string, signal: AbortSignal) {
+  return apiRequest<TripShare>(tripPath(id) + '/share', { method: 'PUT', headers: authHeaders, signal })
+}
+
+export function disableTripShare(id: string, signal: AbortSignal) {
+  return apiRequest<void>(tripPath(id) + '/share', { method: 'DELETE', headers: authHeaders, signal })
+}
+
+export function resolveTripShare(token: string, signal: AbortSignal) {
+  return apiRequest<TripItinerary>('/shared-trips/resolve', {
+    method: 'POST', body: { token }, credentials: 'omit', cache: 'no-store', signal,
+  })
 }

@@ -12,6 +12,6 @@ export function signInFor(path: string) {
 
 export function afterSignIn(search: string) {
   const next = new URLSearchParams(search).get('next')
-  if (next === '/saved' || next === '/trips' || next === tripDraftPath || (next && /^\/trips\/[a-f\d-]{36}$/i.test(next))) return next
+  if (next === '/saved' || next === '/trips' || next === tripDraftPath || (next && /^\/trips\/[a-f\d-]{36}(?:\/print)?$/i.test(next))) return next
   return '/account'
 }

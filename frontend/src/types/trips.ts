@@ -1,8 +1,11 @@
-export interface TripSummary {
-  id: string
+interface TripOverview {
   title: string
   day_count: number
   stop_count: number
+}
+
+export interface TripSummary extends TripOverview {
+  id: string
 }
 
 export interface TripStop {
@@ -11,9 +14,16 @@ export interface TripStop {
   state: string
 }
 
-export interface TripDetail extends TripSummary {
-  revision: number
+export interface TripItinerary extends TripOverview {
   days: TripStop[][]
+}
+
+export interface TripDetail extends TripSummary, TripItinerary {
+  revision: number
+}
+
+export interface TripShare {
+  token: string | null
 }
 
 export interface TripCreate {

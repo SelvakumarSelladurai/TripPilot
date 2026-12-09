@@ -2,22 +2,21 @@ import { Link, useLoaderData } from 'react-router'
 
 import { usePageTitle } from '@/hooks/usePageTitle'
 import type { Account } from '@/types/auth'
-
-import '@/features/auth/auth.css'
+import { btnForest, pageContainer, sectionSpace } from '@/utils/ui'
 
 export function AccountPage() {
   usePageTitle('Your account')
   const account = useLoaderData<Account>()
 
   return (
-    <section className="container section-space account-layout">
-      <div className="account-card">
-        <h1>Your account</h1>
+    <section className={`${pageContainer} ${sectionSpace} max-w-[33rem]`}>
+      <div className="card grid gap-5 rounded-panel border border-rule bg-paper p-[clamp(1rem,5vw,2.5rem)] wrap-anywhere">
+        <h1 className="text-[clamp(2rem,6vw,3.25rem)]">Your account</h1>
         <dl>
-          <dt>Username</dt>
+          <dt className="font-semibold">Username</dt>
           <dd>{account.username}</dd>
         </dl>
-        <Link className="button button--forest" to="/sign-out">Sign out</Link>
+        <Link className={`${btnForest} justify-self-start`} to="/sign-out">Sign out</Link>
       </div>
     </section>
   )

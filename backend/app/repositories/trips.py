@@ -3,7 +3,7 @@
 from typing import Literal
 from uuid import UUID, uuid4
 
-from psycopg import Connection
+from psycopg import Connection, sql
 from psycopg.rows import DictRow, dict_row
 
 from app.db.database import Database
@@ -70,10 +70,12 @@ def create_trip(db: Database, account_id: int, title: str, days: list[list[str]]
     return trip_id
 
 
-def get_trip(db: Database, account_id: int, trip_id: UUID) -> DictRow | None:
+def _read_itinerary(
+    db: Database, where: sql.SQL, parameters: tuple[UUID | int | str, ...]
+) -> DictRow | None:
     with db.connection() as conn, conn.cursor(row_factory=dict_row) as cursor:
         return cursor.execute(
-            """
+            sql.SQL("""
             SELECT t.id, t.title, t.day_count, t.revision,
                    COALESCE((
                        SELECT jsonb_agg(
@@ -86,10 +88,51 @@ def get_trip(db: Database, account_id: int, trip_id: UUID) -> DictRow | None:
                        WHERE s.trip_id = t.id
                    ), '[]'::jsonb) AS stops
             FROM trips AS t
-            WHERE t.id = %s AND t.account_id = %s
-            """,
+            WHERE {}
+            """).format(where),
+            parameters,
+        ).fetchone()
+
+
+def get_trip(db: Database, account_id: int, trip_id: UUID) -> DictRow | None:
+    return _read_itinerary(db, sql.SQL("t.id = %s AND t.account_id = %s"), (trip_id, account_id))
+
+
+def get_shared_trip(db: Database, token: str) -> DictRow | None:
+    db.prepare_catalog()
+    return _read_itinerary(db, sql.SQL("t.share_token = %s"), (token,))
+
+
+def get_trip_share(db: Database, account_id: int, trip_id: UUID) -> tuple[str | None] | None:
+    with db.connection() as conn:
+        return conn.execute(
+            "SELECT share_token FROM trips WHERE id = %s AND account_id = %s",
             (trip_id, account_id),
         ).fetchone()
+
+
+def enable_trip_share(db: Database, account_id: int, trip_id: UUID, token: str) -> str | None:
+    with db.connection() as conn:
+        row = conn.execute(
+            """
+            UPDATE trips SET share_token = COALESCE(share_token, %s)
+            WHERE id = %s AND account_id = %s
+            RETURNING share_token
+            """,
+            (token, trip_id, account_id),
+        ).fetchone()
+        return None if row is None else row[0]
+
+
+def disable_trip_share(db: Database, account_id: int, trip_id: UUID) -> bool:
+    with db.connection() as conn:
+        return (
+            conn.execute(
+                "UPDATE trips SET share_token = NULL WHERE id = %s AND account_id = %s",
+                (trip_id, account_id),
+            ).rowcount
+            == 1
+        )
 
 
 def replace_trip(

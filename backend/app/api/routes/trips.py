@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from app.api.account_access import AccountRoute, CurrentAccountDep, require_auth_header
 from app.api.deps import DatabaseDep, SettingsDep
 from app.schemas.trip_drafts import TripDraft, TripDraftNeedsInput, TripDraftRequest
-from app.schemas.trips import TripCreate, TripDetail, TripSummary, TripUpdate
+from app.schemas.trips import TripCreate, TripDetail, TripShare, TripSummary, TripUpdate
 from app.services import trips as service
 from app.services.destinations import DestinationCatalogUnavailable
 from app.services.trip_drafts import draft_trip
@@ -78,4 +78,36 @@ def update_trip(
 )
 def delete_trip(trip_id: UUID, db: DatabaseDep, account: CurrentAccountDep) -> None:
     if not service.delete_trip(db, account.id, trip_id):
+        raise HTTPException(404, "Trip not found")
+
+
+@router.get("/{trip_id}/share", summary="Read the owner’s current trip share link")
+def get_trip_share(trip_id: UUID, db: DatabaseDep, account: CurrentAccountDep) -> TripShare:
+    sharing = service.get_trip_share(db, account.id, trip_id)
+    if sharing is None:
+        raise HTTPException(404, "Trip not found")
+    return sharing
+
+
+@router.put(
+    "/{trip_id}/share",
+    summary="Enable sharing and return the active link token",
+    dependencies=[Depends(require_auth_header)],
+)
+def enable_trip_share(trip_id: UUID, db: DatabaseDep, account: CurrentAccountDep) -> TripShare:
+    sharing = service.enable_trip_share(db, account.id, trip_id)
+    if sharing is None:
+        raise HTTPException(404, "Trip not found")
+    return sharing
+
+
+@router.delete(
+    "/{trip_id}/share",
+    status_code=204,
+    response_class=Response,
+    summary="Turn off sharing for a trip",
+    dependencies=[Depends(require_auth_header)],
+)
+def disable_trip_share(trip_id: UUID, db: DatabaseDep, account: CurrentAccountDep) -> None:
+    if not service.disable_trip_share(db, account.id, trip_id):
         raise HTTPException(404, "Trip not found")
