@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { signInFor } from '@/features/auth/signInNavigation'
 
 import { useGetTripShareQuery, useSetTripSharingMutation } from './tripsApi'
+import { btnForest, btnNav, textLink, tripInput, tripPanel } from '@/utils/ui'
 
 export function TripSharing({ id, username }: { id: string; username: string }) {
   const heading = useId()
@@ -37,27 +38,43 @@ export function TripSharing({ id, username }: { id: string; username: string }) 
   }
 
   return (
-    <section id="trip-sharing" tabIndex={-1} className="trip-panel trip-sharing" aria-labelledby={heading}>
-      <h2 id={heading}><Link2 size={20} aria-hidden="true" /> Share trip</h2>
+    <section
+      id="trip-sharing"
+      tabIndex={-1}
+      className={`${tripPanel} grid scroll-mt-[5.6rem] grid-cols-1 justify-items-start gap-[0.65rem]`}
+      aria-labelledby={heading}
+    >
+      <h2 className="flex items-center gap-[0.45rem] text-[1.5rem]" id={heading}>
+        <Link2 className="shrink-0 text-brand-700" size={20} aria-hidden="true" /> Share trip
+      </h2>
       <p>Anyone with the link can view the trip title and itinerary, including future edits.</p>
       {isError ? (
         <div role="alert">
           <p>Couldn’t load sharing settings.</p>
-          {signedOut ? <Link className="text-link" to={signInFor('/trips/' + id)}>Sign in again</Link>
-            : <button className="text-link" type="button" onClick={refetch}>Try again</button>}
+          {signedOut ? <Link className={textLink} to={signInFor('/trips/' + id)}>Sign in again</Link>
+            : <button className={textLink} type="button" onClick={refetch}>Try again</button>}
         </div>
       ) : !currentData ? <p role="status">Checking sharing settings…</p>
         : url ? (
           <>
-            <label>Share link <input ref={linkField} type="text" value={url} readOnly
-              onFocus={(event) => event.currentTarget.select()} /></label>
-            <div className="trip-share-actions">
-              <button className="button button--nav" type="button" disabled={pending} onClick={() => void copy()}>
+            <label className="grid w-full min-w-0 gap-[0.35rem] font-semibold">
+              Share link
+              <input
+                className={`${tripInput} w-full`}
+                ref={linkField}
+                type="text"
+                value={url}
+                readOnly
+                onFocus={(event) => event.currentTarget.select()}
+              />
+            </label>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-[0.4rem]">
+              <button className={btnNav} type="button" disabled={pending} onClick={() => void copy()}>
                 <Copy size={16} aria-hidden="true" /> Copy link
               </button>
-              <Link className="text-link" to={path} target="_blank" rel="noopener noreferrer">Preview shared trip</Link>
+              <Link className={textLink} to={path} target="_blank" rel="noopener noreferrer">Preview shared trip</Link>
             </div>
-            <button className="text-link" type="button" disabled={pending} onClick={() => changeSharing(false)}>
+            <button className={textLink} type="button" disabled={pending} onClick={() => changeSharing(false)}>
               Turn off sharing
             </button>
             {copyStatus && <p role="status">{copyStatus}</p>}
@@ -65,7 +82,7 @@ export function TripSharing({ id, username }: { id: string; username: string }) 
         ) : (
           <>
             <p role="status">This trip is private.</p>
-            <button className="button button--forest" type="button" disabled={pending} onClick={() => changeSharing(true)}>
+            <button className={btnForest} type="button" disabled={pending} onClick={() => changeSharing(true)}>
               Create share link
             </button>
           </>
@@ -73,7 +90,7 @@ export function TripSharing({ id, username }: { id: string; username: string }) 
       {sharing.isError && (
         <div role="alert">
           <p>Couldn’t update trip sharing.</p>
-          {signedOut && <Link className="text-link" to={signInFor('/trips/' + id)}>Sign in again</Link>}
+          {signedOut && <Link className={textLink} to={signInFor('/trips/' + id)}>Sign in again</Link>}
         </div>
       )}
     </section>

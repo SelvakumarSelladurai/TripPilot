@@ -10,6 +10,7 @@ import { useDestinationRegion } from '@/features/destinations/useDestinationRegi
 import { useGetSavedDestinationsQuery } from '@/features/savedDestinations/savedDestinationsApi'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import type { Account } from '@/types/auth'
+import { btnForest, cardGrid, catalogHeader, catalogResults, feedbackBox, pageContainer } from '@/utils/ui'
 
 export function SavedDestinationsPage() {
   const { username } = useLoaderData<Account>()
@@ -21,25 +22,27 @@ export function SavedDestinationsPage() {
 
   return (
     <>
-      <header className="catalog-header">
-        <div className="container">
+      <header className={catalogHeader}>
+        <div className={pageContainer}>
           <h1 ref={heading} tabIndex={-1}>Saved destinations</h1>
           {currentData && !isError && (
-            <p role="status">{currentData.length} {currentData.length === 1 ? 'saved place' : 'saved places'}</p>
+            <p className="mt-3 text-[1.08rem] text-muted" role="status">
+              {currentData.length} {currentData.length === 1 ? 'saved place' : 'saved places'}
+            </p>
           )}
         </div>
       </header>
-      <div className="container catalog-results">
+      <div className={`${pageContainer} ${catalogResults}`}>
         {isError ? (
-          <div className="feedback" role="alert">
+          <div className={feedbackBox} role="alert">
             <CircleAlert aria-hidden="true" />
             <h2>Couldn’t load saved destinations</h2>
             {'status' in error && error.status === 401 ? (
-              <Link className="button button--forest" to={savedDestinationsSignIn}>Sign in again</Link>
-            ) : <button className="button button--forest" type="button" onClick={refetch}>Try again</button>}
+              <Link className={`${btnForest} mt-[0.35rem]`} to={savedDestinationsSignIn}>Sign in again</Link>
+            ) : <button className={`${btnForest} mt-[0.35rem]`} type="button" onClick={refetch}>Try again</button>}
           </div>
         ) : !currentData ? <DestinationSkeleton /> : currentData.length ? (
-          <ul className="card-grid">
+          <ul className={cardGrid}>
             {currentData.map((destination) => (
               <DestinationCard key={destination.slug} destination={destination}
                 regionName={regions?.find(({ slug }) => slug === destination.state)?.name}
@@ -47,11 +50,11 @@ export function SavedDestinationsPage() {
             ))}
           </ul>
         ) : (
-          <div className="feedback">
+          <div className={feedbackBox}>
             <Bookmark aria-hidden="true" />
             <h2>No saved destinations yet</h2>
             <p>Save places from the catalog or from a destination guide to find them here.</p>
-            <Link className="button button--forest" to={browseUrl}>
+            <Link className={`${btnForest} mt-[0.35rem]`} to={browseUrl}>
               Browse destinations <ArrowRight size={17} aria-hidden="true" />
             </Link>
           </div>

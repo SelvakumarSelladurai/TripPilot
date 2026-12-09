@@ -3,40 +3,47 @@ import { Link } from 'react-router'
 
 import { BrandLogo } from '@/components/BrandLogo'
 import type { TripItinerary } from '@/types/trips'
-
-import './itinerary.css'
+import { btnNav, pageContainer, textLink } from '@/utils/ui'
 
 export function ItineraryView({ trip, backTo }: { trip: TripItinerary; backTo?: string }) {
   return (
-    <main className="container itinerary-page">
-      <header className="itinerary-masthead">
+    <main className={`${pageContainer} max-w-[59rem] pt-[clamp(1.3rem,4vw,3.2rem)] pb-section print:w-full print:max-w-none print:bg-white print:p-0`}>
+      <header className="flex flex-wrap items-center justify-between gap-x-[1.05rem] gap-y-[0.6rem] border-b border-rule pb-[1.05rem] print:pb-[0.45rem] [&_img]:print:hidden">
         <BrandLogo />
-        <div className="itinerary-controls">
+        <div className="flex flex-wrap items-center gap-x-[1.05rem] gap-y-[0.6rem] print:hidden">
           {backTo ? (
-            <Link className="text-link" to={backTo}><ArrowLeft size={17} aria-hidden="true" /> Back to trip</Link>
+            <Link className={textLink} to={backTo}><ArrowLeft size={17} aria-hidden="true" /> Back to trip</Link>
           ) : (
-            <Link className="text-link" to="/destinations">Browse destination guides</Link>
+            <Link className={textLink} to="/destinations">Browse destination guides</Link>
           )}
-          <button className="button button--nav" type="button" onClick={() => window.print()}>
+          <button className={btnNav} type="button" onClick={() => window.print()}>
             <Printer size={17} aria-hidden="true" /> Print itinerary
           </button>
         </div>
       </header>
-      <div className="itinerary-heading">
-        <h1>{trip.title}</h1>
-        <p>{trip.day_count} {trip.day_count === 1 ? 'day' : 'days'} · {trip.stop_count} {trip.stop_count === 1 ? 'stop' : 'stops'}</p>
+      <div className="pt-[clamp(1.7rem,5vw,3rem)] pb-[1.55rem] print:py-[0.9rem]">
+        <h1 className="wrap-anywhere print:text-[2rem]">{trip.title}</h1>
+        <p className="mt-2 text-muted print:text-[#202020]">
+          {trip.day_count} {trip.day_count === 1 ? 'day' : 'days'} · {trip.stop_count} {trip.stop_count === 1 ? 'stop' : 'stops'}
+        </p>
       </div>
-      <div className="itinerary-days">
+      <div className="grid gap-3 print:block">
         {trip.days.map((stops, index) => (
-          <section className="itinerary-day" aria-labelledby={`itinerary-day-${index}`} key={index}>
-            <h2 id={`itinerary-day-${index}`}>Day {index + 1}</h2>
+          <section
+            className="card block rounded-panel border border-rule bg-paper p-[clamp(0.9rem,3vw,1.35rem)] print:mb-[0.65rem] print:rounded-none print:border-0 print:border-b print:border-[#aaa] print:bg-transparent print:px-0 print:pt-[0.3rem] print:pb-2"
+            aria-labelledby={`itinerary-day-${index}`}
+            key={index}
+          >
+            <h2 className="text-[1.55rem] print:break-after-avoid print:text-[1.2rem]" id={`itinerary-day-${index}`}>Day {index + 1}</h2>
             {stops.length ? (
-              <ol>
+              <ol className="mt-[0.35rem] list-decimal ps-7">
                 {stops.map(({ slug, name_en }) => (
-                  <li key={slug}><Link className="text-link" to={'/destinations/' + slug}>{name_en}</Link></li>
+                  <li className="print:break-inside-avoid" key={slug}>
+                    <Link className={`${textLink} wrap-anywhere print:text-[#202020]`} to={'/destinations/' + slug}>{name_en}</Link>
+                  </li>
                 ))}
               </ol>
-            ) : <p>No stops planned for this day.</p>}
+            ) : <p className="mt-2 text-muted print:text-[#202020]">No stops planned for this day.</p>}
           </section>
         ))}
       </div>

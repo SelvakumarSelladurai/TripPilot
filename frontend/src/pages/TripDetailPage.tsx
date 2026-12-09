@@ -7,6 +7,7 @@ import { TripFailure } from '@/features/trips/TripFeedback'
 import { useGetTripQuery } from '@/features/trips/tripsApi'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import type { Account } from '@/types/auth'
+import { pageContainer, sectionSpace } from '@/utils/ui'
 
 export function TripDetailPage() {
   const { username } = useLoaderData<Account>()
@@ -18,12 +19,12 @@ export function TripDetailPage() {
   if (isError) {
     const status = 'status' in error ? error.status : undefined
     return (
-      <div className="container section-space">
+      <div className={`${pageContainer} ${sectionSpace}`}>
         <TripFailure heading={status === 404 || status === 422 ? 'Trip not found' : 'Couldn’t load this trip'}
           status={status} retry={refetch} tripsUrl={withDestinationState('/trips', state)} />
       </div>
     )
   }
-  if (!trip) return <p className="container section-space" role="status">Loading trip…</p>
+  if (!trip) return <p className={`${pageContainer} ${sectionSpace}`} role="status">Loading trip…</p>
   return <TripEditor key={trip.id} trip={trip} username={username} state={state} refreshing={isFetching} />
 }
