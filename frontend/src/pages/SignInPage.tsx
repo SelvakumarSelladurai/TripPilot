@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { AuthLayout } from '@/features/auth/AuthLayout'
 import { afterSignIn } from '@/features/auth/signInNavigation'
 import { savedDestinationsApi } from '@/features/savedDestinations/savedDestinationsApi'
+import { tripsApi } from '@/features/trips/tripsApi'
 import { useAppDispatch } from '@/hooks/store'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { ApiError } from '@/services/apiClient'
@@ -27,7 +28,7 @@ export function SignInPage({ creating = false }: { creating?: boolean }) {
   const dispatch = useAppDispatch()
   const { search } = useLocation()
   const next = afterSignIn(search)
-  const continuation = next === '/saved' ? search : ''
+  const continuation = next === '/account' ? '' : '?' + new URLSearchParams({ next })
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -54,6 +55,7 @@ export function SignInPage({ creating = false }: { creating?: boolean }) {
       }
       form.reset()
       dispatch(savedDestinationsApi.util.resetApiState())
+      dispatch(tripsApi.util.resetApiState())
       await navigate(next, { replace: true })
     } catch (error) {
       setError(accountError(error))

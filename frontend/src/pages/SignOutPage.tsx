@@ -3,6 +3,7 @@ import { Link, useLoaderData } from 'react-router'
 
 import { AuthLayout } from '@/features/auth/AuthLayout'
 import { savedDestinationsApi } from '@/features/savedDestinations/savedDestinationsApi'
+import { tripsApi } from '@/features/trips/tripsApi'
 import { useAppDispatch } from '@/hooks/store'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { signOut } from '@/services/authService'
@@ -25,6 +26,7 @@ export function SignOutPage() {
     try {
       await signOut()
       dispatch(savedDestinationsApi.util.resetApiState())
+      dispatch(tripsApi.util.resetApiState())
       setCompleted(true)
     } catch {
       setFailed(true)

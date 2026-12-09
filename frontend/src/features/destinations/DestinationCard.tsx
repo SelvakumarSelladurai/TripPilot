@@ -2,6 +2,7 @@ import { ArrowUpRight, MapPin } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { SaveDestinationButton } from '@/features/savedDestinations/SaveDestinationButton'
+import { AddToTripLink } from '@/features/trips/AddToTripLink'
 import type { DestinationSummary } from '@/types/destinations'
 
 import { DestinationPhoto } from './DestinationPhoto'
@@ -33,7 +34,12 @@ export function DestinationCard({ destination, regionName, onRemoved }: {
           <span className="card-arrow"><ArrowUpRight size={20} aria-hidden="true" /></span>
         </div>
         {!hasPhoto && <p className="destination-card__description">{destination.description}</p>}
-        <SaveDestinationButton destination={destination} onRemoved={onRemoved} />
+        {onRemoved ? (
+          <div className="destination-actions">
+            <SaveDestinationButton destination={destination} onRemoved={onRemoved} />
+            <AddToTripLink slug={destination.slug} name={destination.name_en} state={destination.state} />
+          </div>
+        ) : <SaveDestinationButton destination={destination} />}
       </div>
     </li>
   )

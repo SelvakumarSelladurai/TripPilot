@@ -378,6 +378,16 @@
 }
 .destination-save .button[aria-disabled='true'] { cursor: wait; opacity: 0.65; }
 .destination-save__error { margin-top: 0.4rem; color: var(--color-muted); font-size: 0.86rem; }
+.destination-actions:not(:empty) {
+  display: flex;
+  width: fit-content;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 0.55rem;
+  margin-top: 0.85rem;
+}
+.destination-card .destination-actions { position: relative; z-index: 1; }
+.destination-actions .destination-save { margin: 0; }
 .photo-fallback { display: grid; width: 100%; height: 100%; place-items: center; color: var(--color-brand-600); }
 
 .collections { background: var(--color-sand); }

@@ -1,6 +1,6 @@
 import { createBrowserRouter, redirect } from 'react-router'
 
-import { afterSignIn, savedDestinationsSignIn } from '@/features/auth/signInNavigation'
+import { afterSignIn, savedDestinationsSignIn, signInFor } from '@/features/auth/signInNavigation'
 import { MainLayout } from '@/layouts/MainLayout'
 import { AboutPage } from '@/pages/AboutPage'
 import { AccountPage } from '@/pages/AccountPage'
@@ -15,6 +15,10 @@ import { SignInPage } from '@/pages/SignInPage'
 import { SignOutPage } from '@/pages/SignOutPage'
 import { StatesPage } from '@/pages/StatesPage'
 import { getCurrentAccount } from '@/services/authService'
+
+async function requireTripAccount({ request }: { request: Request }) {
+  return await getCurrentAccount(request.signal) ?? redirect(signInFor(new URL(request.url).pathname))
+}
 
 export const router = createBrowserRouter([
   {
@@ -60,6 +64,18 @@ export const router = createBrowserRouter([
         async loader({ request }) {
           return await getCurrentAccount(request.signal) ?? redirect(savedDestinationsSignIn)
         },
+        hydrateFallbackElement: <p className="container section-space" role="status">Checking your session…</p>,
+      },
+      {
+        path: 'trips',
+        lazy: async () => ({ Component: (await import('@/pages/TripsPage')).TripsPage }),
+        loader: requireTripAccount,
+        hydrateFallbackElement: <p className="container section-space" role="status">Checking your session…</p>,
+      },
+      {
+        path: 'trips/:id',
+        lazy: async () => ({ Component: (await import('@/pages/TripDetailPage')).TripDetailPage }),
+        loader: requireTripAccount,
         hydrateFallbackElement: <p className="container section-space" role="status">Checking your session…</p>,
       },
       { path: 'about', element: <AboutPage /> },

@@ -162,6 +162,25 @@ Bookmarks persist in PostgreSQL across sign-ins and devices.
 All three endpoints require a valid session. Saving and removing require
 `X-TripPilot-Auth: 1` and return HTTP 204 on success, including on repeated requests.
 
+## Trip Planner
+
+Open **Trips** to create a private itinerary. Pick a day and add a saved destination, or use
+**Add to trip** from a saved card or destination guide. Reorder stops, move them between days,
+and add days as the plan grows. Trip plans are stored in PostgreSQL and use canonical catalog
+destinations across all regions.
+
+| Endpoint | Behavior |
+| --- | --- |
+| `GET /api/trips` | List the signed-in account’s trips |
+| `POST /api/trips` | Create a trip with a title and day count |
+| `GET /api/trips/{id}` | Read the ordered itinerary and current revision |
+| `PUT /api/trips/{id}` | Replace the title and ordered destination slugs by day using the current revision |
+| `DELETE /api/trips/{id}` | Delete a trip and its stops |
+
+Trip mutations require `X-TripPilot-Auth: 1`. Each itinerary supports up to 30 days and
+30 destinations per day. A destination may appear on different days. Updates are atomic and
+return HTTP 409 if another request has already updated the submitted revision.
+
 ## Database migrations and catalog
 
 On startup, the backend runs the SQL files in `backend/app/db/migrations/` in filename order.
@@ -335,3 +354,4 @@ trippilot/
 - **Phase 6** — Gemini and retrieval-augmented generation over destination content ✅
 - **Phase 7** — username accounts and cookie-backed sessions ✅
 - **Phase 8** — account-scoped saved destinations ✅
+- **Phase 9** — private, day-by-day trip itineraries ✅

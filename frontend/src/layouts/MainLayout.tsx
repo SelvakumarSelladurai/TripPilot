@@ -44,7 +44,10 @@ function SiteHeader({ locationFor, account }: {
             <Suspense fallback={null}>
               <Await resolve={account}>
                 {(session: Account | null) => session && (
-                  <NavLink to={locationFor('/saved')} onClick={() => setExpanded(false)}>Saved</NavLink>
+                  <>
+                    <NavLink to={locationFor('/saved')} onClick={() => setExpanded(false)}>Saved</NavLink>
+                    <NavLink to={locationFor('/trips')} onClick={() => setExpanded(false)}>Trips</NavLink>
+                  </>
                 )}
               </Await>
             </Suspense>
