@@ -1,6 +1,6 @@
 import { createBrowserRouter, redirect } from 'react-router'
 
-import { afterSignIn, savedDestinationsSignIn } from '@/features/auth/signInNavigation'
+import { afterSignIn, savedDestinationsSignIn, signInFor } from '@/features/auth/signInNavigation'
 import { MainLayout } from '@/layouts/MainLayout'
 import { AboutPage } from '@/pages/AboutPage'
 import { AccountPage } from '@/pages/AccountPage'
@@ -16,6 +16,10 @@ import { SignOutPage } from '@/pages/SignOutPage'
 import { StatesPage } from '@/pages/StatesPage'
 import { getCurrentAccount } from '@/services/authService'
 
+async function requireTripAccount({ request }: { request: Request }) {
+  return await getCurrentAccount(request.signal) ?? redirect(signInFor(new URL(request.url).pathname))
+}
+
 export const router = createBrowserRouter([
   {
     errorElement: <RouteErrorPage />,
@@ -30,10 +34,21 @@ export const router = createBrowserRouter([
       { path: 'sign-in', loader: () => redirect('/login') },
       { path: 'register', element: <SignInPage key="register" creating /> },
       {
+        path: 'shared-trip',
+        lazy: async () => ({ Component: (await import('@/pages/SharedTripPage')).SharedTripPage }),
+        hydrateFallbackElement: <p className="mx-auto w-full max-w-page px-gutter py-section" role="status">Loading shared trip…</p>,
+      },
+      {
+        path: 'trips/:id/print',
+        lazy: async () => ({ Component: (await import('@/pages/TripPrintPage')).TripPrintPage }),
+        loader: requireTripAccount,
+        hydrateFallbackElement: <p className="mx-auto w-full max-w-page px-gutter py-section" role="status">Checking your session…</p>,
+      },
+      {
         path: 'sign-out',
         element: <SignOutPage />,
         loader: ({ request }) => getCurrentAccount(request.signal),
-        hydrateFallbackElement: <p className="container section-space" role="status">Checking your session…</p>,
+        hydrateFallbackElement: <p className="mx-auto w-full max-w-page px-gutter py-section" role="status">Checking your session…</p>,
       },
     ],
   },
@@ -49,7 +64,7 @@ export const router = createBrowserRouter([
         async loader({ request }) {
           return await getCurrentAccount(request.signal) ? null : redirect('/login')
         },
-        hydrateFallbackElement: <p className="container section-space" role="status">Checking your session…</p>,
+        hydrateFallbackElement: <p className="mx-auto w-full max-w-page px-gutter py-section" role="status">Checking your session…</p>,
       },
       { path: 'destinations', element: <DestinationsPage /> },
       { path: 'destinations/:slug', element: <DestinationDetailPage /> },
@@ -60,7 +75,25 @@ export const router = createBrowserRouter([
         async loader({ request }) {
           return await getCurrentAccount(request.signal) ?? redirect(savedDestinationsSignIn)
         },
-        hydrateFallbackElement: <p className="container section-space" role="status">Checking your session…</p>,
+        hydrateFallbackElement: <p className="mx-auto w-full max-w-page px-gutter py-section" role="status">Checking your session…</p>,
+      },
+      {
+        path: 'trips',
+        lazy: async () => ({ Component: (await import('@/pages/TripsPage')).TripsPage }),
+        loader: requireTripAccount,
+        hydrateFallbackElement: <p className="mx-auto w-full max-w-page px-gutter py-section" role="status">Checking your session…</p>,
+      },
+      {
+        path: 'trips/draft',
+        lazy: async () => ({ Component: (await import('@/pages/TripDraftPage')).TripDraftPage }),
+        loader: ({ request }) => getCurrentAccount(request.signal),
+        hydrateFallbackElement: <p className="mx-auto w-full max-w-page px-gutter py-section" role="status">Checking your session…</p>,
+      },
+      {
+        path: 'trips/:id',
+        lazy: async () => ({ Component: (await import('@/pages/TripDetailPage')).TripDetailPage }),
+        loader: requireTripAccount,
+        hydrateFallbackElement: <p className="mx-auto w-full max-w-page px-gutter py-section" role="status">Checking your session…</p>,
       },
       { path: 'about', element: <AboutPage /> },
       { path: 'buddy', element: <BuddyPage /> },
