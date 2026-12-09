@@ -5,16 +5,21 @@ from pathlib import Path
 from psycopg import Connection
 from pydantic import TypeAdapter
 
+from app.core.regions import STATE_SLUGS
 from app.schemas.destinations import DestinationResponse
 
 CATALOG_PATH = Path(__file__).parents[1] / "data" / "destinations.json"
+INDIA_CATALOG_PATH = CATALOG_PATH.with_name("india-destinations.json")
 CATALOG_ADAPTER = TypeAdapter(list[DestinationResponse])
 
 
 def load_catalog() -> list[DestinationResponse]:
     catalog = CATALOG_ADAPTER.validate_json(CATALOG_PATH.read_bytes())
+    catalog.extend(CATALOG_ADAPTER.validate_json(INDIA_CATALOG_PATH.read_bytes()))
     if not catalog or len({entry.slug for entry in catalog}) != len(catalog):
         raise ValueError("The destination catalog must contain unique slugs and cannot be empty")
+    if {entry.state for entry in catalog} != STATE_SLUGS:
+        raise ValueError("The destination catalog must cover every supported state and territory")
     return catalog
 
 
@@ -27,12 +32,13 @@ def seed_destinations(conn: Connection) -> None:
         for destination in catalog:
             cursor.execute(
                 """
-                INSERT INTO destinations (slug, name_en, name_ta, district, description,
+                INSERT INTO destinations (slug, name_en, name_ta, state, district, description,
                                           best_time_to_visit)
-                VALUES (%s, %s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (slug) DO UPDATE SET
                     name_en = EXCLUDED.name_en,
                     name_ta = EXCLUDED.name_ta,
+                    state = EXCLUDED.state,
                     district = EXCLUDED.district,
                     description = EXCLUDED.description,
                     best_time_to_visit = EXCLUDED.best_time_to_visit
@@ -42,6 +48,7 @@ def seed_destinations(conn: Connection) -> None:
                     destination.slug,
                     destination.name_en,
                     destination.name_ta,
+                    destination.state,
                     destination.district,
                     destination.description,
                     destination.best_time_to_visit,

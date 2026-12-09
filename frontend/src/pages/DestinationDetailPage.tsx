@@ -6,6 +6,7 @@ import { DestinationPhoto } from '@/features/destinations/DestinationPhoto'
 import { DestinationFailure, DestinationSkeleton } from '@/features/destinations/DestinationStates'
 import { useGetDestinationQuery } from '@/features/destinations/destinationsApi'
 import { getPhoto } from '@/features/destinations/destinationPhotos'
+import { destinationSearchUrl } from '@/features/destinations/search'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 
@@ -42,30 +43,35 @@ export function DestinationDetailPage() {
     return <div className="container section-space"><DestinationFailure detail retry={refetch} /></div>
   }
   if (!destination) return null
+  const availableSections = sections.filter(({ key }) => destination.highlights[key].length > 0)
+  const hasVisitPanel = Boolean(destination.best_time_to_visit || destination.aliases.length)
+  const photo = getPhoto(slug)
 
   return (
     <>
       <div className="container detail-top">
-        <Link to="/destinations" className="text-link"><ArrowLeft size={18} aria-hidden="true" /> All destinations</Link>
+        <Link to={destinationSearchUrl('', undefined, destination.state)} className="text-link">
+          <ArrowLeft size={18} aria-hidden="true" /> All destinations
+        </Link>
         <p className="place-label"><MapPin size={16} aria-hidden="true" /> {destination.district}</p>
         <h1>{destination.name_en}</h1>
-        <p className="tamil detail-tamil" lang="ta">{destination.name_ta}</p>
-        <figure className="detail-photo">
-          <div className="detail-photo__image"><DestinationPhoto slug={slug} variant="detail" /></div>
-          {getPhoto(slug) && (
+        {destination.name_ta && <p className="tamil detail-tamil" lang="ta">{destination.name_ta}</p>}
+        {photo && (
+          <figure className="detail-photo">
+            <div className="detail-photo__image"><DestinationPhoto slug={slug} variant="detail" /></div>
             <figcaption><Link to={`/about#photo-${slug}`} className="text-link">Photo credit</Link></figcaption>
-          )}
-        </figure>
+          </figure>
+        )}
       </div>
       <div className="container detail-body">
         <article>
           <p className="detail-intro">{destination.description}</p>
           <nav className="detail-links" aria-label="On this page">
-            <Link to="#best-time">Best time to visit</Link>
-            {sections.map(({ key, title }) => <Link key={key} to={`#${key}`}>{title}</Link>)}
+            {destination.best_time_to_visit && <Link to="#best-time">Best time to visit</Link>}
+            {availableSections.map(({ key, title }) => <Link key={key} to={`#${key}`}>{title}</Link>)}
           </nav>
           <div className="highlight-grid">
-            {sections.map(({ key, title, icon: Icon }) => (
+            {availableSections.map(({ key, title, icon: Icon }) => (
               <section key={key} id={key} tabIndex={-1} aria-labelledby={`heading-${key}`} className="highlight-panel">
                 <Icon size={23} aria-hidden="true" />
                 <h2 id={`heading-${key}`}>{title}</h2>
@@ -74,13 +80,17 @@ export function DestinationDetailPage() {
             ))}
           </div>
         </article>
-        <aside className="visit-panel" id="best-time" tabIndex={-1} aria-labelledby="best-time-title">
-          <CalendarDays size={26} aria-hidden="true" />
-          <h2 id="best-time-title">Best time to visit</h2>
-          <p>{destination.best_time_to_visit}</p>
+        {hasVisitPanel && <aside className="visit-panel" id="best-time" tabIndex={-1} aria-labelledby="visit-panel-title">
+          {destination.best_time_to_visit && (
+            <>
+              <CalendarDays size={26} aria-hidden="true" />
+              <h2 id="visit-panel-title">Best time to visit</h2>
+              <p>{destination.best_time_to_visit}</p>
+            </>
+          )}
           {destination.aliases.length > 0 && (
             <>
-              <h3>Also known as</h3>
+              {destination.best_time_to_visit ? <h3>Also known as</h3> : <h2 id="visit-panel-title">Also known as</h2>}
               <ul className="alias-list">
                 {destination.aliases.map((alias) => {
                   const tamil = /\p{Script=Tamil}/u.test(alias)
@@ -89,7 +99,7 @@ export function DestinationDetailPage() {
               </ul>
             </>
           )}
-        </aside>
+        </aside>}
       </div>
     </>
   )

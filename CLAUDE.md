@@ -45,10 +45,12 @@ running it.
 - Put schema changes in new numbered SQL files under `app/db/migrations/`. Keep applied files
   immutable. The startup transaction applies migrations, records checksums and seeds the catalog
   while holding a PostgreSQL advisory lock.
-- Update bundled content in `app/data/destinations.json`. Startup matches records by canonical
+- Update Tamil Nadu content in `app/data/destinations.json` or the nationwide starter guides in
+  `app/data/india-destinations.json`. Startup matches records by canonical
   slug and refreshes aliases and highlights for those records. Renaming or removing a bundled
   slug requires a migration for existing databases.
-- `GET /api/destinations` lists the catalog and accepts optional `q` for case-insensitive,
+- `GET /api/destinations` defaults to Tamil Nadu and accepts `state` to select another region.
+  `GET /api/destinations/states` lists the supported regions. Use optional `q` for case-insensitive,
   whitespace-normalized name, slug and alias search. `GET /api/destinations/{slug}` fetches one
   record by canonical slug. Maintain the OpenAPI metadata in the destination router.
 - `POST /api/buddy/chat` answers from the existing destination service. Keep alias matching

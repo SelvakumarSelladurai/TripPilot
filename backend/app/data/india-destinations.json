@@ -1,0 +1,650 @@
+[
+  {
+    "state": "andhra-pradesh",
+    "slug": "tirupati",
+    "name_en": "Tirupati",
+    "district": "Tirupati",
+    "description": "A pilgrimage city at the foot of the Tirumala hills, with hilltop shrines and a temple at nearby Tiruchanur.",
+    "aliases": [
+      "Tirupathi"
+    ],
+    "highlights": {
+      "top_attractions": [
+        "Sri Venkateswara Temple at Tirumala",
+        "Sri Padmavathi Ammavari Temple"
+      ]
+    }
+  },
+  {
+    "state": "andhra-pradesh",
+    "slug": "visakhapatnam",
+    "name_en": "Visakhapatnam",
+    "district": "Visakhapatnam",
+    "description": "A coastal city on the Bay of Bengal with a long beachfront and a hilltop park overlooking the water.",
+    "aliases": [
+      "Vizag"
+    ],
+    "highlights": {
+      "top_attractions": [
+        "RK Beach",
+        "Kailasagiri"
+      ]
+    }
+  },
+  {
+    "state": "arunachal-pradesh",
+    "slug": "tawang",
+    "name_en": "Tawang",
+    "district": "Tawang",
+    "description": "A mountain town known for its hilltop monastery and roads through high Himalayan valleys.",
+    "highlights": {
+      "top_attractions": [
+        "Tawang Monastery",
+        "Tawang War Memorial"
+      ]
+    }
+  },
+  {
+    "state": "assam",
+    "slug": "kaziranga",
+    "name_en": "Kaziranga National Park",
+    "district": "Golaghat and Nagaon",
+    "description": "A protected floodplain of the Brahmaputra, with grasslands and wetlands that shelter the greater one-horned rhinoceros.",
+    "aliases": [
+      "Kaziranga"
+    ],
+    "highlights": {
+      "top_attractions": [
+        "Kaziranga National Park",
+        "Kohora Range"
+      ]
+    }
+  },
+  {
+    "state": "bihar",
+    "slug": "bodh-gaya",
+    "name_en": "Bodh Gaya",
+    "district": "Gaya",
+    "description": "A Buddhist pilgrimage destination centered on the Mahabodhi Temple and the Bodhi Tree.",
+    "aliases": [
+      "Bodhgaya"
+    ],
+    "highlights": {
+      "top_attractions": [
+        "Mahabodhi Temple Complex",
+        "Great Buddha Statue"
+      ]
+    }
+  },
+  {
+    "state": "chhattisgarh",
+    "slug": "chitrakote-falls",
+    "name_en": "Chitrakote Falls",
+    "district": "Bastar",
+    "description": "A broad waterfall on the Indravati River where the water drops over a horseshoe-shaped rock ledge.",
+    "aliases": [
+      "Chitrakot Falls"
+    ],
+    "highlights": {
+      "top_attractions": [
+        "Chitrakote Falls viewpoint",
+        "Indravati River"
+      ]
+    }
+  },
+  {
+    "state": "goa",
+    "slug": "old-goa",
+    "name_en": "Old Goa",
+    "district": "North Goa",
+    "description": "A historic riverside settlement known for its Portuguese-era churches and convents.",
+    "aliases": [
+      "Velha Goa"
+    ],
+    "highlights": {
+      "top_attractions": [
+        "Basilica of Bom Jesus",
+        "Sé Cathedral"
+      ]
+    }
+  },
+  {
+    "state": "goa",
+    "slug": "panaji",
+    "name_en": "Panaji",
+    "district": "North Goa",
+    "description": "Goa’s capital sits along the Mandovi River and includes the colorful lanes of the Fontainhas quarter.",
+    "aliases": [
+      "Panjim"
+    ],
+    "highlights": {
+      "top_attractions": [
+        "Fontainhas",
+        "Our Lady of the Immaculate Conception Church"
+      ]
+    }
+  },
+  {
+    "state": "gujarat",
+    "slug": "ahmedabad",
+    "name_en": "Ahmedabad",
+    "district": "Ahmedabad",
+    "description": "A city on the Sabarmati River, with old-city neighborhoods, historic mosques, and a riverside ashram.",
+    "aliases": [
+      "Amdavad"
+    ],
+    "highlights": {
+      "top_attractions": [
+        "Sabarmati Ashram",
+        "Sidi Saiyyed Mosque"
+      ]
+    }
+  },
+  {
+    "state": "haryana",
+    "slug": "kurukshetra",
+    "name_en": "Kurukshetra",
+    "district": "Kurukshetra",
+    "description": "A pilgrimage city associated with the Mahabharata and the Bhagavad Gita.",
+    "highlights": {
+      "top_attractions": [
+        "Brahma Sarovar",
+        "Jyotisar"
+      ]
+    }
+  },
+  {
+    "state": "himachal-pradesh",
+    "slug": "shimla",
+    "name_en": "Shimla",
+    "district": "Shimla",
+    "description": "A ridge-top hill town reached by the Kalka–Shimla Railway, with pedestrian streets and hill views.",
+    "aliases": [
+      "Simla"
+    ],
+    "highlights": {
+      "top_attractions": [
+        "The Ridge",
+        "Mall Road",
+        "Kalka–Shimla Railway"
+      ]
+    }
+  },
+  {
+    "state": "jharkhand",
+    "slug": "ranchi",
+    "name_en": "Ranchi",
+    "district": "Ranchi",
+    "description": "Jharkhand’s capital is a starting point for exploring waterfalls and viewpoints on the surrounding plateau.",
+    "highlights": {
+      "top_attractions": [
+        "Tagore Hill",
+        "Hundru Falls"
+      ]
+    }
+  },
+  {
+    "state": "karnataka",
+    "slug": "bengaluru",
+    "name_en": "Bengaluru",
+    "district": "Bengaluru Urban",
+    "description": "Karnataka’s capital has large public gardens and landmark buildings near the city center.",
+    "aliases": [
+      "Bangalore"
+    ],
+    "highlights": {
+      "top_attractions": [
+        "Lalbagh Botanical Garden",
+        "Cubbon Park"
+      ]
+    }
+  },
+  {
+    "state": "karnataka",
+    "slug": "mysuru",
+    "name_en": "Mysuru",
+    "district": "Mysuru",
+    "description": "A former royal capital with a palace at its center and a hill shrine overlooking the city.",
+    "aliases": [
+      "Mysore"
+    ],
+    "highlights": {
+      "top_attractions": [
+        "Mysore Palace",
+        "Chamundi Hill"
+      ]
+    }
+  },
+  {
+    "state": "karnataka",
+    "slug": "hampi",
+    "name_en": "Hampi",
+    "district": "Vijayanagara",
+    "description": "The ruins of the Vijayanagara capital sit among boulder-strewn hills along the Tungabhadra River.",
+    "highlights": {
+      "top_attractions": [
+        "Virupaksha Temple",
+        "Vittala Temple"
+      ]
+    }
+  },
+  {
+    "state": "kerala",
+    "slug": "kochi",
+    "name_en": "Kochi",
+    "district": "Ernakulam",
+    "description": "A port city with waterfront neighborhoods and a long history of trade, especially in Fort Kochi and Mattancherry.",
+    "aliases": [
+      "Cochin"
+    ],
+    "highlights": {
+      "top_attractions": [
+        "Fort Kochi waterfront",
+        "Mattancherry Palace"
+      ]
+    }
+  },
+  {
+    "state": "kerala",
+    "slug": "munnar",
+    "name_en": "Munnar",
+    "district": "Idukki",
+    "description": "A hill town surrounded by tea estates, with mountain scenery and access to Eravikulam National Park.",
+    "highlights": {
+      "top_attractions": [
+        "Tea Museum",
+        "Eravikulam National Park"
+      ]
+    }
+  },
+  {
+    "state": "kerala",
+    "slug": "alappuzha",
+    "name_en": "Alappuzha",
+    "district": "Alappuzha",
+    "description": "A coastal town with canals and access to the backwaters and villages around Vembanad Lake.",
+    "aliases": [
+      "Alleppey"
+    ],
+    "highlights": {
+      "top_attractions": [
+        "Alappuzha Beach",
+        "Vembanad Lake"
+      ]
+    }
+  },
+  {
+    "state": "madhya-pradesh",
+    "slug": "khajuraho",
+    "name_en": "Khajuraho",
+    "district": "Chhatarpur",
+    "description": "A town known for its medieval temples, many of which are clustered in the Western Group.",
+    "highlights": {
+      "top_attractions": [
+        "Western Group of Temples",
+        "Kandariya Mahadeva Temple"
+      ]
+    }
+  },
+  {
+    "state": "maharashtra",
+    "slug": "mumbai",
+    "name_en": "Mumbai",
+    "district": "Mumbai City",
+    "description": "A harbor city where waterfront walks and historic districts offer views across the Arabian Sea.",
+    "aliases": [
+      "Bombay"
+    ],
+    "highlights": {
+      "top_attractions": [
+        "Gateway of India",
+        "Marine Drive"
+      ]
+    }
+  },
+  {
+    "state": "maharashtra",
+    "slug": "pune",
+    "name_en": "Pune",
+    "district": "Pune",
+    "description": "A city on the Deccan plateau with Maratha-era landmarks and sites associated with India’s independence movement.",
+    "aliases": [
+      "Poona"
+    ],
+    "highlights": {
+      "top_attractions": [
+        "Shaniwar Wada",
+        "Aga Khan Palace"
+      ]
+    }
+  },
+  {
+    "state": "manipur",
+    "slug": "imphal",
+    "name_en": "Imphal",
+    "district": "Imphal West and Imphal East",
+    "description": "Manipur’s capital has a historic fort and a market known for its women traders.",
+    "highlights": {
+      "top_attractions": [
+        "Kangla Fort",
+        "Ima Keithel"
+      ]
+    }
+  },
+  {
+    "state": "meghalaya",
+    "slug": "shillong",
+    "name_en": "Shillong",
+    "district": "East Khasi Hills",
+    "description": "A hill city with a central lake and wooded slopes, within reach of waterfalls and ridge views.",
+    "highlights": {
+      "top_attractions": [
+        "Ward’s Lake",
+        "Elephant Falls"
+      ]
+    }
+  },
+  {
+    "state": "mizoram",
+    "slug": "aizawl",
+    "name_en": "Aizawl",
+    "district": "Aizawl",
+    "description": "Mizoram’s capital stretches along ridges with views over steep valleys and nearby hills.",
+    "highlights": {
+      "top_attractions": [
+        "Mizoram State Museum",
+        "Durtlang Hills"
+      ]
+    }
+  },
+  {
+    "state": "nagaland",
+    "slug": "kohima",
+    "name_en": "Kohima",
+    "district": "Kohima",
+    "description": "Nagaland’s hill capital has a wartime cemetery and is a base for visiting nearby heritage villages.",
+    "highlights": {
+      "top_attractions": [
+        "Kohima War Cemetery",
+        "Kisama Heritage Village"
+      ]
+    }
+  },
+  {
+    "state": "odisha",
+    "slug": "bhubaneswar",
+    "name_en": "Bhubaneswar",
+    "district": "Khordha",
+    "description": "Odisha’s capital is known for its historic temples and nearby rock-cut caves.",
+    "highlights": {
+      "top_attractions": [
+        "Mukteswar Temple",
+        "Udayagiri and Khandagiri Caves"
+      ]
+    }
+  },
+  {
+    "state": "punjab",
+    "slug": "amritsar",
+    "name_en": "Amritsar",
+    "district": "Amritsar",
+    "description": "A pilgrimage city where the Golden Temple, memorial sites, and old-city lanes are close together.",
+    "highlights": {
+      "top_attractions": [
+        "Sri Harmandir Sahib (Golden Temple)",
+        "Jallianwala Bagh"
+      ]
+    }
+  },
+  {
+    "state": "rajasthan",
+    "slug": "jaipur",
+    "name_en": "Jaipur",
+    "district": "Jaipur",
+    "description": "Rajasthan’s capital has a planned old city and hill forts overlooking the Aravalli landscape.",
+    "aliases": [
+      "Pink City"
+    ],
+    "highlights": {
+      "top_attractions": [
+        "Hawa Mahal",
+        "Amber Fort",
+        "City Palace"
+      ]
+    }
+  },
+  {
+    "state": "rajasthan",
+    "slug": "udaipur",
+    "name_en": "Udaipur",
+    "district": "Udaipur",
+    "description": "A city of lakes and palaces in the Aravalli hills, with views across Lake Pichola.",
+    "aliases": [
+      "City of Lakes"
+    ],
+    "highlights": {
+      "top_attractions": [
+        "City Palace",
+        "Lake Pichola"
+      ]
+    }
+  },
+  {
+    "state": "sikkim",
+    "slug": "gangtok",
+    "name_en": "Gangtok",
+    "district": "Gangtok",
+    "description": "Sikkim’s hill capital has pedestrian streets and viewpoints overlooking the surrounding mountains.",
+    "highlights": {
+      "top_attractions": [
+        "MG Marg",
+        "Enchey Monastery",
+        "Tashi View Point"
+      ]
+    }
+  },
+  {
+    "state": "telangana",
+    "slug": "hyderabad",
+    "name_en": "Hyderabad",
+    "district": "Hyderabad",
+    "description": "A city with a historic old quarter, bazaars around the Charminar, and the hilltop Golconda Fort.",
+    "highlights": {
+      "top_attractions": [
+        "Charminar",
+        "Golconda Fort",
+        "Salar Jung Museum"
+      ]
+    }
+  },
+  {
+    "state": "tripura",
+    "slug": "agartala",
+    "name_en": "Agartala",
+    "district": "West Tripura",
+    "description": "Tripura’s capital has royal landmarks and is a starting point for exploring the surrounding countryside.",
+    "highlights": {
+      "top_attractions": [
+        "Ujjayanta Palace",
+        "Heritage Park"
+      ]
+    }
+  },
+  {
+    "state": "uttar-pradesh",
+    "slug": "agra",
+    "name_en": "Agra",
+    "district": "Agra",
+    "description": "A city on the Yamuna River with Mughal landmarks built around its historic riverfront.",
+    "highlights": {
+      "top_attractions": [
+        "Taj Mahal",
+        "Agra Fort"
+      ]
+    }
+  },
+  {
+    "state": "uttar-pradesh",
+    "slug": "varanasi",
+    "name_en": "Varanasi",
+    "district": "Varanasi",
+    "description": "A pilgrimage city on the Ganges, where narrow lanes lead down to riverfront ghats.",
+    "aliases": [
+      "Banaras",
+      "Benares"
+    ],
+    "highlights": {
+      "top_attractions": [
+        "Dashashwamedh Ghat",
+        "Assi Ghat",
+        "Kashi Vishwanath Temple"
+      ]
+    }
+  },
+  {
+    "state": "uttarakhand",
+    "slug": "rishikesh",
+    "name_en": "Rishikesh",
+    "district": "Dehradun",
+    "description": "A foothill town on the Ganges with riverfront ashrams, walking routes, and pedestrian bridges.",
+    "highlights": {
+      "top_attractions": [
+        "Triveni Ghat",
+        "Parmarth Niketan"
+      ]
+    }
+  },
+  {
+    "state": "west-bengal",
+    "slug": "kolkata",
+    "name_en": "Kolkata",
+    "district": "Kolkata",
+    "description": "A city on the Hooghly River known for its museums, parks, and historic architecture.",
+    "aliases": [
+      "Calcutta"
+    ],
+    "highlights": {
+      "top_attractions": [
+        "Victoria Memorial",
+        "Indian Museum"
+      ]
+    }
+  },
+  {
+    "state": "andaman-and-nicobar-islands",
+    "slug": "sri-vijaya-puram",
+    "name_en": "Sri Vijaya Puram",
+    "district": "South Andaman",
+    "description": "The island capital is a harbor city and a base for visiting the historic Cellular Jail and nearby islands.",
+    "aliases": [
+      "Port Blair"
+    ],
+    "highlights": {
+      "top_attractions": [
+        "Cellular Jail",
+        "Corbyn’s Cove Beach"
+      ]
+    }
+  },
+  {
+    "state": "chandigarh",
+    "slug": "chandigarh",
+    "name_en": "Chandigarh",
+    "district": "Chandigarh",
+    "description": "A planned city with landscaped public space, modernist architecture, and a lakeside promenade.",
+    "highlights": {
+      "top_attractions": [
+        "Rock Garden",
+        "Sukhna Lake",
+        "Capitol Complex"
+      ]
+    }
+  },
+  {
+    "state": "dadra-and-nagar-haveli-and-daman-and-diu",
+    "slug": "diu",
+    "name_en": "Diu",
+    "district": "Diu",
+    "description": "A coastal town on an island with a seafront fort and beaches along the Arabian Sea.",
+    "highlights": {
+      "top_attractions": [
+        "Diu Fort",
+        "Nagoa Beach"
+      ]
+    }
+  },
+  {
+    "state": "delhi",
+    "slug": "new-delhi",
+    "name_en": "New Delhi",
+    "district": "New Delhi",
+    "description": "India’s capital district has major museums, broad avenues, and memorials around the central government quarter.",
+    "aliases": [
+      "Delhi"
+    ],
+    "highlights": {
+      "top_attractions": [
+        "India Gate",
+        "National Museum",
+        "Kartavya Path"
+      ]
+    }
+  },
+  {
+    "state": "jammu-and-kashmir",
+    "slug": "srinagar",
+    "name_en": "Srinagar",
+    "district": "Srinagar",
+    "description": "A city in the Kashmir Valley with lakes, houseboats, and gardens overlooking Dal Lake.",
+    "highlights": {
+      "top_attractions": [
+        "Dal Lake",
+        "Nishat Bagh",
+        "Shalimar Bagh"
+      ]
+    }
+  },
+  {
+    "state": "ladakh",
+    "slug": "leh",
+    "name_en": "Leh",
+    "district": "Leh",
+    "description": "A high-altitude town with a hilltop palace and a view over the Indus Valley.",
+    "highlights": {
+      "top_attractions": [
+        "Leh Palace",
+        "Shanti Stupa"
+      ]
+    }
+  },
+  {
+    "state": "lakshadweep",
+    "slug": "kavaratti",
+    "name_en": "Kavaratti",
+    "district": "Lakshadweep",
+    "description": "The capital island sits beside a turquoise lagoon, with a long shoreline facing the Arabian Sea.",
+    "highlights": {
+      "top_attractions": [
+        "Kavaratti Lagoon",
+        "Ujra Mosque"
+      ]
+    }
+  },
+  {
+    "state": "puducherry",
+    "slug": "puducherry",
+    "name_en": "Puducherry",
+    "district": "Puducherry",
+    "description": "A coastal city with a seafront promenade and a historic quarter known for its French-influenced streets.",
+    "aliases": [
+      "Pondicherry"
+    ],
+    "highlights": {
+      "top_attractions": [
+        "Promenade Beach",
+        "White Town",
+        "Sri Aurobindo Ashram"
+      ]
+    }
+  }
+]

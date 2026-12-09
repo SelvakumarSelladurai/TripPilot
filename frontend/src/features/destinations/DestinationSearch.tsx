@@ -3,22 +3,23 @@ import { useId, useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { useNavigate } from 'react-router'
 
-import { destinationSearchUrl, normalizeSearch } from './search'
+import { defaultDestinationState, destinationSearchUrl, normalizeSearch } from './search'
 
 interface DestinationSearchProps {
   query?: string
   collection?: string
+  state?: string
   hero?: boolean
 }
 
-export function DestinationSearch({ query = '', collection, hero }: DestinationSearchProps) {
+export function DestinationSearch({ query = '', collection, state, hero }: DestinationSearchProps) {
   const [value, setValue] = useState(query)
   const id = useId()
   const navigate = useNavigate()
 
   function search(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    navigate(destinationSearchUrl(normalizeSearch(value), collection))
+    navigate(destinationSearchUrl(normalizeSearch(value), collection, state))
   }
 
   return (
@@ -32,7 +33,7 @@ export function DestinationSearch({ query = '', collection, hero }: DestinationS
         maxLength={100}
         value={value}
         onChange={(event) => setValue(event.target.value)}
-        placeholder="Search a place, e.g. Kovai"
+        placeholder={state && state !== defaultDestinationState ? 'Search places in this region' : 'Search a place, e.g. Kovai'}
       />
       <button className="button button--forest" type="submit">
         Search <ArrowRight size={17} aria-hidden="true" />

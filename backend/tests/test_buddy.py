@@ -15,7 +15,7 @@ from tests.conftest import FakeDatabase
 
 @pytest.fixture
 def catalog(monkeypatch: pytest.MonkeyPatch):
-    destinations = load_catalog()
+    destinations = [place for place in load_catalog() if place.state == "tamil-nadu"]
     monkeypatch.setattr(buddy, "list_destinations", lambda db: destinations)
     return {place.slug: place for place in destinations}
 

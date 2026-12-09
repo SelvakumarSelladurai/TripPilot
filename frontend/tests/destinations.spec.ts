@@ -1,6 +1,6 @@
 import { expect, test as base, type Page } from '@playwright/test'
 
-import type { Destination } from '../src/types/destinations'
+import type { Destination, DestinationRegion } from '../src/types/destinations'
 
 type Fixtures = { browserErrors: string[] }
 
@@ -39,6 +39,9 @@ test('lists the live catalog and renders all 15 guide pages after direct navigat
   await expect(page.locator('.card-grid').getByRole('link')).toHaveCount(15)
 
   for (const destination of destinations) {
+    if (!destination.name_ta || !destination.best_time_to_visit) {
+      throw new Error(`Incomplete Tamil Nadu guide for ${destination.slug}`)
+    }
     await page.goto('/destinations/' + destination.slug)
     await expect(page.getByRole('heading', { level: 1, name: destination.name_en, exact: true })).toBeVisible()
     await expect(page.locator('main p[lang="ta"]').first()).toHaveText(destination.name_ta)
@@ -55,6 +58,123 @@ test('lists the live catalog and renders all 15 guide pages after direct navigat
   await page.reload()
   await expect(page.getByRole('heading', { level: 1, name: destinations.at(-1)?.name_en })).toBeVisible()
 })
+
+test('changes regions, scopes alias search, and restores the selection on reload', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/destinations')
+  const openStates = async () => {
+    await page.getByRole('button', { name: 'Open navigation' }).click()
+    await page.getByRole('navigation', { name: 'Main navigation' })
+      .getByRole('link', { name: 'States & Territories' }).click()
+  }
+  const cards = page.locator('.card-grid')
+  await expect(cards.getByRole('link', { name: 'Chennai', exact: true })).toBeVisible()
+
+  await openStates()
+  await expect(page).toHaveURL('/states')
+  await expect(page.getByRole('heading', { level: 1, name: 'States & Territories' })).toBeVisible()
+  await expect(page.getByRole('combobox')).toHaveCount(0)
+  const states = page.getByRole('list', { name: 'States', exact: true })
+  const territories = page.getByRole('list', { name: 'Union Territories', exact: true })
+  await expect(states.getByRole('link')).toHaveCount(28)
+  await expect(territories.getByRole('link')).toHaveCount(8)
+  await expect(states.getByRole('link', { name: 'Tamil Nadu', exact: true })).toHaveAttribute('aria-current', 'true')
+  await states.getByRole('link', { name: 'Kerala', exact: true }).click()
+  await expect(page).toHaveURL(/state=kerala/)
+  await expect(cards.getByRole('link', { name: 'Munnar', exact: true })).toBeVisible()
+  await expect(cards.getByRole('link', { name: 'Chennai', exact: true })).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
+
+  const search = page.getByRole('searchbox', { name: 'Search destinations' })
+  await search.fill('Alleppey')
+  await search.press('Enter')
+  await expect(cards.getByRole('link')).toHaveCount(1)
+  await expect(cards.getByRole('link', { name: 'Alappuzha', exact: true })).toBeVisible()
+  await page.reload()
+  await expect(search).toHaveValue('Alleppey')
+  await expect(page).toHaveURL(/state=kerala/)
+  await cards.getByRole('link', { name: 'Alappuzha', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Alappuzha', level: 1 })).toBeVisible()
+  await page.getByRole('link', { name: 'All destinations', exact: true }).click()
+  await expect(page).toHaveURL('/destinations?state=kerala')
+
+  await openStates()
+  await expect(page).toHaveURL('/states?state=kerala')
+  await expect(states.getByRole('link', { name: 'Kerala', exact: true })).toHaveAttribute('aria-current', 'true')
+  await territories.getByRole('link', { name: 'Delhi', exact: true }).click()
+  await expect(cards.getByRole('link', { name: 'New Delhi', exact: true })).toBeVisible()
+  await expect(cards.getByRole('link', { name: 'Alappuzha', exact: true })).toHaveCount(0)
+})
+
+test('uses the region chosen in the directory for the homepage hero and search', async ({ page }) => {
+  await openHomeWithSession(page)
+  const hero = page.locator('.home-hero')
+  const nav = page.getByRole('navigation', { name: 'Main navigation' })
+  const directory = nav.getByRole('link', { name: 'States & Territories' })
+  const featured = page.locator('.card-grid')
+  await expect(hero.getByRole('heading', { level: 1 })).toContainText('Tamil Nadu')
+
+  await directory.click()
+  await page.getByRole('list', { name: 'States', exact: true }).getByRole('link', { name: 'Kerala', exact: true }).click()
+  await expect(page).toHaveURL('/destinations?state=kerala')
+  await nav.getByRole('link', { name: 'Home', exact: true }).click()
+  await expect(page).toHaveURL('/?state=kerala')
+  await expect(hero.getByRole('heading', { level: 1 })).toContainText('Kerala')
+  await expect(hero.getByRole('img', { name: 'Tea plantations on the slopes around Munnar, Kerala' }))
+    .toBeVisible()
+  await expect(featured.getByRole('link', { name: 'Munnar', exact: true })).toBeVisible()
+  await expect(featured.getByRole('link', { name: 'Ooty', exact: true })).toHaveCount(0)
+
+  await nav.getByRole('link', { name: 'Destinations', exact: true }).click()
+  await expect(page).toHaveURL('/destinations?state=kerala')
+  await nav.getByRole('link', { name: 'Home', exact: true }).click()
+  await expect(hero.getByRole('heading', { level: 1 })).toContainText('Kerala')
+  await page.reload()
+  await expect(hero.getByRole('heading', { level: 1 })).toContainText('Kerala')
+  const search = hero.getByRole('searchbox', { name: 'Search destinations' })
+  await search.fill('Alleppey')
+  await search.press('Enter')
+  await expect(page).toHaveURL(/q=Alleppey&state=kerala$/)
+  await expect(page.locator('.card-grid').getByRole('link', { name: 'Alappuzha', exact: true })).toBeVisible()
+
+  await directory.click()
+  await page.getByRole('list', { name: 'Union Territories', exact: true }).getByRole('link', { name: 'Delhi', exact: true }).click()
+  await nav.getByRole('link', { name: 'Home', exact: true }).click()
+  await expect(hero.getByRole('heading', { level: 1 })).toContainText('Delhi')
+  await expect(hero.getByRole('img', { name: /India Gate/i })).toBeVisible()
+  await expect(hero.getByRole('link', { name: 'Photo credit for India Gate, New Delhi' }))
+    .toHaveAttribute('href', '/about?state=delhi#photo-new-delhi')
+  await expect(featured.getByRole('link', { name: 'New Delhi', exact: true })).toBeVisible()
+})
+
+for (const [layout, width] of [['mobile', 390], ['desktop', 1440]] as const) {
+  test(`loads a unique Home hero for every region on ${layout}`, async ({ page, request }) => {
+    const response = await request.get('/api/destinations/states')
+    expect(response.ok()).toBeTruthy()
+    const regions: DestinationRegion[] = await response.json()
+    expect(regions).toHaveLength(36)
+
+    await page.setViewportSize({ width, height: 875 })
+    await page.route('**/api/auth/me', (route) => route.fulfill({ json: { username: 'traveler' } }))
+    const hero = page.locator('.home-hero')
+    const sources = new Set<string>()
+    for (const { slug, name } of regions) {
+      await test.step(name, async () => {
+        await page.goto('/?state=' + slug)
+        await expect(hero.getByRole('heading', { level: 1 })).toContainText(name)
+        const photo = hero.getByRole('img')
+        await expect(photo).toHaveAttribute('alt', /\S/)
+        await expect.poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(500)
+        const src = await photo.evaluate((image: HTMLImageElement) => image.currentSrc)
+        expect(src.includes('-small-')).toBe(layout === 'mobile')
+        sources.add(src)
+        await expect(hero.getByRole('link', { name: /^Photo credit for / })).toBeVisible()
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+      })
+    }
+    expect(sources.size).toBe(regions.length)
+  })
+}
 
 test('submits alias searches from home and catalog, then restores the URL on reload', async ({ page }) => {
   await openHomeWithSession(page)
@@ -86,7 +206,8 @@ test('navigates through collections, prompts, About, Buddy and custom 404 pages'
   await page.getByRole('link', { name: 'Photo credit', exact: true }).click()
   await expect(page).toHaveURL(/\/about#photo-madurai$/)
   await expect(page.getByRole('heading', { name: 'Photography credits' })).toBeVisible()
-  await expect(page.locator('.credits li')).toHaveCount(16)
+  await expect(page.locator('.credits li').filter({ hasText: 'Valparai' })).toHaveCount(1)
+  await expect(page.locator('.credits li').filter({ hasText: 'India Gate' })).toHaveCount(1)
 
   await nav.getByRole('link', { name: 'AI Travel Buddy' }).click()
   await expect(page.getByRole('heading', { name: 'AI Travel Buddy', level: 1 })).toBeVisible()
