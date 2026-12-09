@@ -147,6 +147,21 @@ revokes the session on the server. Nginx rate-limits sign-in and registration by
 The default HTTP Compose setup is for local development. Use HTTPS for staging and production,
 where secure cookies are enforced. Account recovery and persistent Buddy history are future work.
 
+## Saved destinations
+
+Signed-in travelers can save a place from a destination card or guide. The **Saved** tab
+shows the account’s bookmarks from all regions, with the most recently saved places first.
+Bookmarks persist in PostgreSQL across sign-ins and devices.
+
+| Endpoint | Behavior |
+| --- | --- |
+| `GET /api/saved-destinations` | List the signed-in account’s saved destinations |
+| `PUT /api/saved-destinations/{slug}` | Save a canonical destination slug, or return HTTP 404 if it is unknown |
+| `DELETE /api/saved-destinations/{slug}` | Remove the bookmark if it exists |
+
+All three endpoints require a valid session. Saving and removing require
+`X-TripPilot-Auth: 1` and return HTTP 204 on success, including on repeated requests.
+
 ## Database migrations and catalog
 
 On startup, the backend runs the SQL files in `backend/app/db/migrations/` in filename order.
@@ -319,3 +334,4 @@ trippilot/
 - **Phase 5** — catalog-backed AI Travel Buddy ✅
 - **Phase 6** — Gemini and retrieval-augmented generation over destination content ✅
 - **Phase 7** — username accounts and cookie-backed sessions ✅
+- **Phase 8** — account-scoped saved destinations ✅

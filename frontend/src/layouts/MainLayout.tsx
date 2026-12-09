@@ -9,8 +9,10 @@ import { withDestinationState } from '@/features/destinations/search'
 import { useDestinationRegion } from '@/features/destinations/useDestinationRegion'
 import type { Account } from '@/types/auth'
 
-function SiteHeader({ locationFor }: { locationFor: (path: string) => string }) {
-  const { account } = useLoaderData<{ account: Promise<Account | null> }>()
+function SiteHeader({ locationFor, account }: {
+  locationFor: (path: string) => string
+  account: Promise<Account | null>
+}) {
   const [expanded, setExpanded] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
 
@@ -39,6 +41,13 @@ function SiteHeader({ locationFor }: { locationFor: (path: string) => string }) 
             <NavLink to={locationFor('/')} end onClick={() => setExpanded(false)}>Home</NavLink>
             <NavLink to={locationFor('/destinations')} onClick={() => setExpanded(false)}>Destinations</NavLink>
             <NavLink to={locationFor('/states')} onClick={() => setExpanded(false)}>States &amp; Territories</NavLink>
+            <Suspense fallback={null}>
+              <Await resolve={account}>
+                {(session: Account | null) => session && (
+                  <NavLink to={locationFor('/saved')} onClick={() => setExpanded(false)}>Saved</NavLink>
+                )}
+              </Await>
+            </Suspense>
             <NavLink to={locationFor('/about')} onClick={() => setExpanded(false)}>About</NavLink>
           </div>
           <div className="site-nav__actions">
@@ -62,6 +71,7 @@ function SiteHeader({ locationFor }: { locationFor: (path: string) => string }) 
 }
 
 export function MainLayout() {
+  const { account } = useLoaderData<{ account: Promise<Account | null> }>()
   const { pathname, hash } = useLocation()
   const destinationSlug = useMatch('/destinations/:slug')?.params.slug
   const { currentData: destination } = useGetDestinationQuery(destinationSlug ?? '', { skip: !destinationSlug })
@@ -78,9 +88,9 @@ export function MainLayout() {
   return (
     <div className="site-frame">
       <a className="skip-link" href="#main-content">Skip to main content</a>
-      <SiteHeader locationFor={locationFor} />
+      <SiteHeader locationFor={locationFor} account={account} />
       <main id="main-content" tabIndex={-1} ref={main}>
-        <Outlet />
+        <Outlet context={account} />
       </main>
       <footer className="site-footer">
         <div className="container footer-inner">

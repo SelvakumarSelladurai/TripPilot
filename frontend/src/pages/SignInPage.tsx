@@ -1,8 +1,11 @@
 import { ArrowRight, Eye, EyeOff } from 'lucide-react'
 import { useState, type SubmitEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 
 import { AuthLayout } from '@/features/auth/AuthLayout'
+import { afterSignIn } from '@/features/auth/signInNavigation'
+import { savedDestinationsApi } from '@/features/savedDestinations/savedDestinationsApi'
+import { useAppDispatch } from '@/hooks/store'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { ApiError } from '@/services/apiClient'
 import { register, signIn } from '@/services/authService'
@@ -21,6 +24,10 @@ export function SignInPage({ creating = false }: { creating?: boolean }) {
   const title = creating ? 'Create an account' : 'Sign in'
   usePageTitle(title)
   const navigate = useNavigate()
+  const dispatch = useAppDispatch()
+  const { search } = useLocation()
+  const next = afterSignIn(search)
+  const continuation = next === '/saved' ? search : ''
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -42,11 +49,12 @@ export function SignInPage({ creating = false }: { creating?: boolean }) {
         await signIn(credentials)
       } catch (error) {
         if (!creating) throw error
-        await navigate('/login', { replace: true })
+        await navigate('/login' + continuation, { replace: true })
         return
       }
       form.reset()
-      await navigate('/account', { replace: true })
+      dispatch(savedDestinationsApi.util.resetApiState())
+      await navigate(next, { replace: true })
     } catch (error) {
       setError(accountError(error))
     } finally {
@@ -87,7 +95,7 @@ export function SignInPage({ creating = false }: { creating?: boolean }) {
         </button>
       </form>
       <div className="auth-secondary">
-        <Link className="button button--nav" to={creating ? '/login' : '/register'}>
+        <Link className="button button--nav" to={(creating ? '/login' : '/register') + continuation}>
           {creating ? 'Already have an account? Sign in' : 'Create an account'}
         </Link>
         {!creating && <Link className="text-link" to="/destinations">Continue as a guest</Link>}

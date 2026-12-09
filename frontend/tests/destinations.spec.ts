@@ -22,8 +22,13 @@ const test = base.extend<Fixtures>({
   }, { auto: true }],
 })
 
-async function openHomeWithSession(page: Page) {
+async function mockTraveler(page: Page) {
   await page.route('**/api/auth/me', (route) => route.fulfill({ json: { username: 'traveler' } }))
+  await page.route('**/api/saved-destinations', (route) => route.fulfill({ json: [] }))
+}
+
+async function openHomeWithSession(page: Page) {
+  await mockTraveler(page)
   await page.goto('/')
   await expect(page.getByRole('searchbox', { name: 'Search destinations' })).toBeVisible()
 }
@@ -155,7 +160,7 @@ for (const [layout, width] of [['mobile', 390], ['desktop', 1440]] as const) {
     expect(regions).toHaveLength(36)
 
     await page.setViewportSize({ width, height: 875 })
-    await page.route('**/api/auth/me', (route) => route.fulfill({ json: { username: 'traveler' } }))
+    await mockTraveler(page)
     const hero = page.locator('.home-hero')
     const sources = new Set<string>()
     for (const { slug, name } of regions) {

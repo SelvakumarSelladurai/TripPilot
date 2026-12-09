@@ -2,12 +2,15 @@ import { useState } from 'react'
 import { Link, useLoaderData } from 'react-router'
 
 import { AuthLayout } from '@/features/auth/AuthLayout'
+import { savedDestinationsApi } from '@/features/savedDestinations/savedDestinationsApi'
+import { useAppDispatch } from '@/hooks/store'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { signOut } from '@/services/authService'
 import type { Account } from '@/types/auth'
 
 export function SignOutPage() {
   const account = useLoaderData<Account | null>()
+  const dispatch = useAppDispatch()
   const [completed, setCompleted] = useState(false)
   const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -21,6 +24,7 @@ export function SignOutPage() {
     setFailed(false)
     try {
       await signOut()
+      dispatch(savedDestinationsApi.util.resetApiState())
       setCompleted(true)
     } catch {
       setFailed(true)

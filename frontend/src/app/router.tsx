@@ -1,5 +1,6 @@
 import { createBrowserRouter, redirect } from 'react-router'
 
+import { afterSignIn, savedDestinationsSignIn } from '@/features/auth/signInNavigation'
 import { MainLayout } from '@/layouts/MainLayout'
 import { AboutPage } from '@/pages/AboutPage'
 import { AccountPage } from '@/pages/AccountPage'
@@ -9,6 +10,7 @@ import { DestinationsPage } from '@/pages/DestinationsPage'
 import { HomePage } from '@/pages/HomePage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { RouteErrorPage } from '@/pages/RouteErrorPage'
+import { SavedDestinationsPage } from '@/pages/SavedDestinationsPage'
 import { SignInPage } from '@/pages/SignInPage'
 import { SignOutPage } from '@/pages/SignOutPage'
 import { StatesPage } from '@/pages/StatesPage'
@@ -22,7 +24,7 @@ export const router = createBrowserRouter([
         path: 'login',
         element: <SignInPage key="login" />,
         async loader({ request }) {
-          return await getCurrentAccount(request.signal) ? redirect('/account') : null
+          return await getCurrentAccount(request.signal) ? redirect(afterSignIn(new URL(request.url).search)) : null
         },
       },
       { path: 'sign-in', loader: () => redirect('/login') },
@@ -52,6 +54,14 @@ export const router = createBrowserRouter([
       { path: 'destinations', element: <DestinationsPage /> },
       { path: 'destinations/:slug', element: <DestinationDetailPage /> },
       { path: 'states', element: <StatesPage /> },
+      {
+        path: 'saved',
+        element: <SavedDestinationsPage />,
+        async loader({ request }) {
+          return await getCurrentAccount(request.signal) ?? redirect(savedDestinationsSignIn)
+        },
+        hydrateFallbackElement: <p className="container section-space" role="status">Checking your session…</p>,
+      },
       { path: 'about', element: <AboutPage /> },
       { path: 'buddy', element: <BuddyPage /> },
       {

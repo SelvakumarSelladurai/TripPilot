@@ -1,12 +1,17 @@
 import { ArrowUpRight, MapPin } from 'lucide-react'
 import { Link } from 'react-router'
 
-import type { Destination } from '@/types/destinations'
+import { SaveDestinationButton } from '@/features/savedDestinations/SaveDestinationButton'
+import type { DestinationSummary } from '@/types/destinations'
 
 import { DestinationPhoto } from './DestinationPhoto'
 import { getPhoto } from './destinationPhotos'
 
-export function DestinationCard({ destination }: { destination: Destination }) {
+export function DestinationCard({ destination, regionName, onRemoved }: {
+  destination: DestinationSummary
+  regionName?: string
+  onRemoved?: () => void
+}) {
   const hasPhoto = Boolean(getPhoto(destination.slug))
 
   return (
@@ -17,7 +22,9 @@ export function DestinationCard({ destination }: { destination: Destination }) {
         </div>
       )}
       <div className="destination-card__body">
-        <p className="place-label"><MapPin size={15} aria-hidden="true" /> {destination.district}</p>
+        <p className="place-label">
+          <MapPin size={15} aria-hidden="true" /> {regionName ? `${destination.district} · ${regionName}` : destination.district}
+        </p>
         <div className="destination-card__heading">
           <div>
             <h3><Link to={`/destinations/${destination.slug}`}>{destination.name_en}</Link></h3>
@@ -26,6 +33,7 @@ export function DestinationCard({ destination }: { destination: Destination }) {
           <span className="card-arrow"><ArrowUpRight size={20} aria-hidden="true" /></span>
         </div>
         {!hasPhoto && <p className="destination-card__description">{destination.description}</p>}
+        <SaveDestinationButton destination={destination} onRemoved={onRemoved} />
       </div>
     </li>
   )

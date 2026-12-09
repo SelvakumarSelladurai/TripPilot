@@ -7,6 +7,7 @@ import { DestinationFailure, DestinationSkeleton } from '@/features/destinations
 import { useGetDestinationQuery } from '@/features/destinations/destinationsApi'
 import { getPhoto } from '@/features/destinations/destinationPhotos'
 import { destinationSearchUrl } from '@/features/destinations/search'
+import { SaveDestinationButton } from '@/features/savedDestinations/SaveDestinationButton'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 
@@ -56,6 +57,7 @@ export function DestinationDetailPage() {
         <p className="place-label"><MapPin size={16} aria-hidden="true" /> {destination.district}</p>
         <h1>{destination.name_en}</h1>
         {destination.name_ta && <p className="tamil detail-tamil" lang="ta">{destination.name_ta}</p>}
+        <SaveDestinationButton key={destination.slug} destination={destination} />
         {photo && (
           <figure className="detail-photo">
             <div className="detail-photo__image"><DestinationPhoto slug={slug} variant="detail" /></div>
