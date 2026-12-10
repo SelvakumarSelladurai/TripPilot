@@ -6,6 +6,10 @@ import { accountRequest } from './accountRequests'
 import { test } from './destinationMapFixture'
 
 test('plans a trip from saved places and guides, reorders and moves stops, and persists edits', async ({ page }) => {
+  await page.route('https://tile.openstreetmap.org/**', (route) => route.fulfill({
+    contentType: 'image/png',
+    body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+lX2QAAAAASUVORK5CYII=', 'base64'),
+  }))
   const username = `planner_${randomUUID().slice(0, 8)}`
   const credentials = { username, password: 'playwright test-only passphrase' }
   expect(await accountRequest(async () => (await page.request.post('/api/auth/register', {
@@ -28,6 +32,8 @@ test('plans a trip from saved places and guides, reorders and moves stops, and p
   await expect(page.getByRole('heading', { name: 'India weekend', level: 1 })).toBeVisible()
   const tripUrl = page.url()
   const tripApi = '/api' + new URL(tripUrl).pathname
+  const routeMap = page.getByRole('region', { name: 'Interactive trip route map' })
+  await expect(routeMap).toHaveCount(0)
 
   await page.goto('/destinations/ooty')
   await page.getByRole('button', { name: 'Save Ooty', exact: true }).click()
@@ -44,11 +50,21 @@ test('plans a trip from saved places and guides, reorders and moves stops, and p
   await page.getByRole('link', { name: /India weekend/ }).click()
   await page.getByRole('button', { name: 'Add selected destination' }).click()
   await expect(itinerary.getByRole('link')).toHaveText(['Ooty', 'New Delhi'])
+  await expect(routeMap.getByTitle('1. Ooty · Day 1', { exact: true })).toBeVisible()
+  await expect(routeMap.locator('path.leaflet-interactive')).toHaveCount(1)
+  const directions = page.getByRole('link', { name: 'Driving directions from Ooty to New Delhi (opens Google Maps)' })
+  await expect(directions).toHaveAttribute('href', /origin=Ooty.*destination=New\+Delhi/)
   await page.getByRole('button', { name: 'Move New Delhi up' }).click()
   await expect(itinerary.getByRole('link')).toHaveText(['New Delhi', 'Ooty'])
+  await expect(routeMap.getByTitle('1. New Delhi · Day 1', { exact: true })).toBeVisible()
   await page.getByLabel('Move New Delhi to another day').selectOption('1')
   await expect(page.getByRole('button', { name: 'Day 2', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(itinerary.getByRole('link')).toHaveText(['New Delhi'])
+  await expect(routeMap.getByTitle('2. New Delhi · Day 2', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Day 2 only' }).click()
+  await expect(routeMap.getByTitle('1. New Delhi · Day 2', { exact: true })).toBeVisible()
+  await expect(routeMap.locator('path.leaflet-interactive')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Whole trip' }).click()
 
   await page.reload()
   await expect(itinerary.getByRole('link')).toHaveText(['Ooty'])
