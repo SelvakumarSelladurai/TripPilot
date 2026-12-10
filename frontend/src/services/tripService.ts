@@ -1,11 +1,39 @@
 import { apiRequest } from '@/services/apiClient'
 import { authHeaders } from '@/services/authService'
-import type { TripCreate, TripDetail, TripDraftRequest, TripDraftResponse, TripItinerary, TripShare, TripSummary, TripUpdate } from '@/types/trips'
+import type {
+  CollaboratorRole,
+  TripCollaborator,
+  TripCreate,
+  TripDetail,
+  TripDraftRequest,
+  TripDraftResponse,
+  TripInvitation,
+  TripItinerary,
+  TripShare,
+  TripSummary,
+  TripUpdate,
+} from '@/types/trips'
 
 const tripPath = (id: string) => '/trips/' + encodeURIComponent(id)
 
 export function fetchTrips(signal: AbortSignal) {
   return apiRequest<TripSummary[]>('/trips', { signal })
+}
+
+export function fetchTripInvitations(signal: AbortSignal) {
+  return apiRequest<TripInvitation[]>('/trips/invitations', { signal })
+}
+
+export function acceptTripInvitation(tripId: string, signal: AbortSignal) {
+  return apiRequest<void>(`/trips/invitations/${encodeURIComponent(tripId)}/accept`, {
+    method: 'POST', headers: authHeaders, signal,
+  })
+}
+
+export function leaveOrDeclineTrip(tripId: string, signal: AbortSignal) {
+  return apiRequest<void>(`/trips/invitations/${encodeURIComponent(tripId)}`, {
+    method: 'DELETE', headers: authHeaders, signal,
+  })
 }
 
 export function fetchTrip(id: string, signal: AbortSignal) {
@@ -38,6 +66,37 @@ export function enableTripShare(id: string, signal: AbortSignal) {
 
 export function disableTripShare(id: string, signal: AbortSignal) {
   return apiRequest<void>(tripPath(id) + '/share', { method: 'DELETE', headers: authHeaders, signal })
+}
+
+export function fetchTripCollaborators(id: string, signal: AbortSignal) {
+  return apiRequest<TripCollaborator[]>(tripPath(id) + '/collaborators', { signal })
+}
+
+export function inviteTripCollaborator(
+  id: string,
+  body: { username: string; role: CollaboratorRole },
+  signal: AbortSignal,
+) {
+  return apiRequest<TripCollaborator>(tripPath(id) + '/collaborators', {
+    method: 'POST', headers: authHeaders, body, signal,
+  })
+}
+
+export function updateTripCollaboratorRole(
+  id: string,
+  username: string,
+  body: { role: CollaboratorRole },
+  signal: AbortSignal,
+) {
+  return apiRequest<TripCollaborator>(`${tripPath(id)}/collaborators/${encodeURIComponent(username)}`, {
+    method: 'PATCH', headers: authHeaders, body, signal,
+  })
+}
+
+export function revokeTripCollaborator(id: string, username: string, signal: AbortSignal) {
+  return apiRequest<void>(`${tripPath(id)}/collaborators/${encodeURIComponent(username)}`, {
+    method: 'DELETE', headers: authHeaders, signal,
+  })
 }
 
 export function resolveTripShare(token: string, signal: AbortSignal) {

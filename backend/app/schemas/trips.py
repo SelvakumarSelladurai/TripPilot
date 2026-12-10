@@ -1,6 +1,7 @@
-"""Trip metadata and ordered catalog stops for each day."""
+"""Trip metadata, ordered catalog stops, and private collaboration contracts."""
 
-from typing import Annotated
+from datetime import datetime
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import (
@@ -21,6 +22,22 @@ TripTitle = Annotated[
 Slug = Annotated[str, StringConstraints(pattern=SLUG_PATTERN, max_length=SLUG_MAX_LENGTH)]
 Day = Annotated[list[Slug], Field(max_length=30)]
 ShareToken = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$", max_length=43)]
+
+
+def normalize_collaborator_username(value: str) -> str:
+    if not 3 <= len(value) <= 32 or not value.isascii() or not value.replace("_", "a").isalnum():
+        raise ValueError("Use 3 to 32 ASCII letters, digits, or underscores")
+    return value.lower()
+
+
+CollaboratorUsername = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, max_length=64),
+    AfterValidator(normalize_collaborator_username),
+]
+CollaboratorRole = Literal["viewer", "editor"]
+TripAccessRole = Literal["owner", "editor", "viewer"]
+CollaboratorStatus = Literal["pending", "accepted"]
 
 
 def unique_stops(value: list[Day]) -> list[Day]:
@@ -62,6 +79,8 @@ class TripOverview(BaseModel):
 
 class TripSummary(TripOverview):
     id: UUID
+    access_role: TripAccessRole = "owner"
+    owner_username: str
 
 
 class TripStop(BaseModel):
@@ -86,3 +105,30 @@ class ResolveTripShare(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     token: ShareToken
+
+
+class CollaboratorInvite(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    username: CollaboratorUsername
+    role: CollaboratorRole
+
+
+class CollaboratorRoleUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    role: CollaboratorRole
+
+
+class TripCollaborator(BaseModel):
+    username: str
+    role: CollaboratorRole
+    status: CollaboratorStatus
+    created_at: datetime
+
+
+class TripInvitation(TripOverview):
+    trip_id: UUID
+    owner_username: str
+    role: CollaboratorRole
+    created_at: datetime
