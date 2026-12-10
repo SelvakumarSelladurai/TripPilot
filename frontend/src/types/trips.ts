@@ -56,3 +56,23 @@ export interface TripDraft {
 }
 
 export type TripDraftResponse = TripDraft | { status: 'needs_input'; message: string }
+
+export type RouteLegStatus = 'ok' | 'unavailable'
+export type RouteProviderStatus = 'ok' | 'partial' | 'unavailable' | 'disabled'
+
+export interface TripRouteLeg {
+  from_slug: string
+  to_slug: string
+  from_day: number
+  to_day: number
+  status: RouteLegStatus
+  distance_meters: number | null
+  duration_seconds: number | null
+  geometry: [number, number][] | null
+}
+
+export interface TripRoadRoute {
+  provider: 'openrouteservice' | null
+  provider_status: RouteProviderStatus
+  legs: TripRouteLeg[]
+}

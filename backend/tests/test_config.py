@@ -23,5 +23,11 @@ def test_database_conninfo_escapes_password() -> None:
 
 
 def test_password_is_not_exposed_in_repr() -> None:
-    settings = Settings(_env_file=None, postgres_password="super-secret")
-    assert "super-secret" not in repr(settings)
+    settings = Settings(
+        _env_file=None,
+        postgres_password="super-secret",
+        routing_ors_api_key="ors-secret-key",
+    )
+    rendered = repr(settings)
+    assert "super-secret" not in rendered
+    assert "ors-secret-key" not in rendered
