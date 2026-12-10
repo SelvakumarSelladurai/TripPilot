@@ -116,6 +116,7 @@ def test_concurrent_and_repeated_startups_keep_exact_catalog(
             ("0004_saved_destinations.sql",),
             ("0005_trip_planner.sql",),
             ("0006_trip_sharing.sql",),
+            ("0007_buddy_conversations.sql",),
         ]
 
 

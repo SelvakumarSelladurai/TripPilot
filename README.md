@@ -116,8 +116,20 @@ information from elsewhere.
 
 The rules-based answer is used when Gemini is disabled or has no key, the context limits cannot
 cover the destinations, or the model call fails, times out, is rate-limited, or returns invalid
-output. The app starts without credentials. Conversation history stays in memory until you start a
-new chat, reload, or leave the app.
+output. The app starts without credentials. Guest conversation history stays in memory until you
+start a new chat, reload, or leave the app. Signed-in travelers can save and resume conversations
+in PostgreSQL, including guide links and destination follow-up context, with rename, delete, and
+idempotent turn retries.
+
+| Endpoint | Behavior |
+| --- | --- |
+| `POST /api/buddy/chat` | Stateless Travel Buddy reply for guests and quick queries |
+| `GET /api/buddy/conversations` | List the signed-in account’s saved Buddy conversations |
+| `POST /api/buddy/conversations` | Start a saved conversation and persist its first turn |
+| `GET /api/buddy/conversations/{id}` | Load a saved conversation and its ordered turns |
+| `POST /api/buddy/conversations/{id}/turns` | Ask a follow-up question and persist the completed turn |
+| `PATCH /api/buddy/conversations/{id}` | Rename a saved conversation |
+| `DELETE /api/buddy/conversations/{id}` | Delete a saved conversation and its turns |
 
 To enable Gemini, set `BUDDY_GEMINI_ENABLED=true` and add `GEMINI_API_KEY` to the git-ignored
 `.env` used by Compose (or the backend environment for local development), then run
@@ -148,7 +160,7 @@ digests of opaque session tokens. Signing in again rotates the browser’s sessi
 revokes the session on the server. Nginx rate-limits sign-in and registration by client IP.
 
 The default HTTP Compose setup is for local development. Use HTTPS for staging and production,
-where secure cookies are enforced. Account recovery and persistent Buddy history are future work.
+where secure cookies are enforced. Account recovery is future work.
 
 ## Saved destinations
 
@@ -405,3 +417,4 @@ trippilot/
 - **Phase 9** — private, day-by-day trip itineraries ✅
 - **Phase 10** — editable, catalog-grounded trip drafts with Travel Buddy ✅
 - **Phase 11** — revocable trip links and printable itineraries ✅
+- **Phase 12** — saved account-scoped Travel Buddy conversations ✅
