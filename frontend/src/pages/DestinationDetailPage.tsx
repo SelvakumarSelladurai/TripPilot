@@ -2,6 +2,7 @@ import { ArrowLeft, CalendarDays, Compass, Landmark, MapPin, ShoppingBag, Sparkl
 import { useEffect } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 
+import { DestinationMap } from '@/features/destinations/DestinationMap'
 import { DestinationPhoto } from '@/features/destinations/DestinationPhoto'
 import { DestinationFailure, DestinationSkeleton } from '@/features/destinations/DestinationStates'
 import { useGetDestinationQuery } from '@/features/destinations/destinationsApi'
@@ -77,71 +78,76 @@ export function DestinationDetailPage() {
           </figure>
         )}
       </div>
-      <div className={`${pageContainer} grid grid-cols-1 items-start gap-[clamp(1rem,4vw,3.25rem)] pt-[clamp(1.2rem,3vw,3rem)] pb-section min-[921px]:grid-cols-[minmax(0,1fr)_minmax(15rem,0.36fr)] has-[>article:only-child]:grid-cols-1`}>
-        <article>
+      <article className={`${pageContainer} grid grid-cols-1 items-start gap-x-[clamp(1rem,4vw,3.25rem)] gap-y-6 pt-[clamp(1.2rem,3vw,3rem)] pb-section min-[921px]:grid-cols-[minmax(0,1fr)_minmax(16rem,0.39fr)] min-[921px]:grid-rows-[auto_1fr]`}>
+        <div className="min-w-0">
           <p className="max-w-[49rem] text-[clamp(1.1rem,2vw,1.44rem)] leading-[1.55] text-ink">{destination.description}</p>
-          <nav className="mt-[1.35rem] mb-[1.8rem] flex flex-wrap gap-[0.45rem]" aria-label="On this page">
+          <nav className="mt-[1.35rem] flex flex-wrap gap-[0.45rem]" aria-label="On this page">
+            <Link className={anchorPillClass} to="#destination-map">Map</Link>
             {destination.best_time_to_visit && <Link className={anchorPillClass} to="#best-time">Best time to visit</Link>}
             {availableSections.map(({ key, title }) => <Link className={anchorPillClass} key={key} to={`#${key}`}>{title}</Link>)}
           </nav>
-          <div className="grid grid-cols-1 gap-4 min-[601px]:grid-cols-2">
-            {availableSections.map(({ key, title, icon: Icon }) => (
-              <section
-                key={key}
-                id={key}
-                tabIndex={-1}
-                aria-labelledby={`heading-${key}`}
-                className="card block scroll-mt-4 rounded-panel border border-rule bg-paper p-[clamp(1.25rem,2.4vw,1.8rem)]"
-              >
-                <Icon className="text-brand-600" size={23} aria-hidden="true" />
-                <h2 className="mt-[0.8rem] mb-[0.7rem] text-[clamp(1.5rem,2.2vw,2rem)]" id={`heading-${key}`}>{title}</h2>
-                <ul className="list-disc space-y-[0.42rem] pl-[1.15rem] text-muted">
-                  {destination.highlights[key].map((item) => <li key={item}>{item}</li>)}
-                </ul>
-              </section>
-            ))}
-          </div>
-        </article>
-        {hasVisitPanel && (
-          <aside
-            className="card row-start-1 block scroll-mt-4 rounded-panel border border-rule bg-brand-50 p-[clamp(1.25rem,2.4vw,1.8rem)] min-[921px]:row-start-auto"
-            id="best-time"
-            tabIndex={-1}
-            aria-labelledby="visit-panel-title"
-          >
-            {destination.best_time_to_visit && (
-              <>
-                <CalendarDays className="text-brand-600" size={26} aria-hidden="true" />
-                <h2 className="mt-[0.8rem] mb-[0.7rem] text-[clamp(1.5rem,2.2vw,2rem)]" id="visit-panel-title">Best time to visit</h2>
-                <p>{destination.best_time_to_visit}</p>
-              </>
-            )}
-            {destination.aliases.length > 0 && (
-              <>
-                {destination.best_time_to_visit ? (
-                  <h3 className="mt-6 mb-[0.7rem] font-sans text-[0.95rem] font-extrabold">Also known as</h3>
-                ) : (
-                  <h2 className="mt-[0.8rem] mb-[0.7rem] text-[clamp(1.5rem,2.2vw,2rem)]" id="visit-panel-title">Also known as</h2>
-                )}
-                <ul className="flex flex-wrap gap-[0.35rem]">
-                  {destination.aliases.map((alias) => {
-                    const tamil = /\p{Script=Tamil}/u.test(alias)
-                    return (
-                      <li
-                        key={alias}
-                        lang={tamil ? 'ta' : undefined}
-                        className={`badge h-auto rounded-[0.3rem] border border-rule bg-paper px-[0.55rem] py-[0.3rem] text-[0.85rem] font-normal text-ink ${tamil ? 'font-tamil' : ''}`}
-                      >
-                        {alias}
-                      </li>
-                    )
-                  })}
-                </ul>
-              </>
-            )}
-          </aside>
-        )}
-      </div>
+        </div>
+        <div className="grid min-w-0 grid-cols-1 gap-4 min-[601px]:grid-cols-2 min-[921px]:col-start-1 min-[921px]:row-start-2">
+          {availableSections.map(({ key, title, icon: Icon }) => (
+            <section
+              key={key}
+              id={key}
+              tabIndex={-1}
+              aria-labelledby={`heading-${key}`}
+              className="card block scroll-mt-4 rounded-panel border border-rule bg-paper p-[clamp(1.25rem,2.4vw,1.8rem)]"
+            >
+              <Icon className="text-brand-600" size={23} aria-hidden="true" />
+              <h2 className="mt-[0.8rem] mb-[0.7rem] text-[clamp(1.5rem,2.2vw,2rem)]" id={`heading-${key}`}>{title}</h2>
+              <ul className="list-disc space-y-[0.42rem] pl-[1.15rem] text-muted">
+                {destination.highlights[key].map((item) => <li key={item}>{item}</li>)}
+              </ul>
+            </section>
+          ))}
+        </div>
+        <aside aria-label="Map and visit information"
+          className="grid min-w-0 gap-4 min-[921px]:sticky min-[921px]:top-4 min-[921px]:col-start-2 min-[921px]:row-span-2 min-[921px]:row-start-1">
+          <DestinationMap destination={destination} />
+          {hasVisitPanel && (
+            <section
+              className="card block scroll-mt-4 rounded-panel border border-rule bg-brand-50 p-[clamp(1.25rem,2.4vw,1.8rem)]"
+              id="best-time"
+              tabIndex={-1}
+              aria-labelledby="visit-panel-title"
+            >
+              {destination.best_time_to_visit && (
+                <>
+                  <CalendarDays className="text-brand-600" size={26} aria-hidden="true" />
+                  <h2 className="mt-[0.8rem] mb-[0.7rem] text-[clamp(1.5rem,2.2vw,2rem)]" id="visit-panel-title">Best time to visit</h2>
+                  <p>{destination.best_time_to_visit}</p>
+                </>
+              )}
+              {destination.aliases.length > 0 && (
+                <>
+                  {destination.best_time_to_visit ? (
+                    <h3 className="mt-6 mb-[0.7rem] font-sans text-[0.95rem] font-extrabold">Also known as</h3>
+                  ) : (
+                    <h2 className="mt-[0.8rem] mb-[0.7rem] text-[clamp(1.5rem,2.2vw,2rem)]" id="visit-panel-title">Also known as</h2>
+                  )}
+                  <ul className="flex flex-wrap gap-[0.35rem]">
+                    {destination.aliases.map((alias) => {
+                      const tamil = /\p{Script=Tamil}/u.test(alias)
+                      return (
+                        <li
+                          key={alias}
+                          lang={tamil ? 'ta' : undefined}
+                          className={`badge h-auto rounded-[0.3rem] border border-rule bg-paper px-[0.55rem] py-[0.3rem] text-[0.85rem] font-normal text-ink ${tamil ? 'font-tamil' : ''}`}
+                        >
+                          {alias}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </>
+              )}
+            </section>
+          )}
+        </aside>
+      </article>
     </>
   )
 }

@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
 
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 import { accountRequest } from './accountRequests'
+import { test } from './destinationMapFixture'
 
 test('plans a trip from saved places and guides, reorders and moves stops, and persists edits', async ({ page }) => {
   const username = `planner_${randomUUID().slice(0, 8)}`

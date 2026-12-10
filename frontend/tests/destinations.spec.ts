@@ -1,6 +1,7 @@
-import { expect, test as base, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 
 import type { Destination, DestinationRegion } from '../src/types/destinations'
+import { test as base } from './destinationMapFixture'
 
 type Fixtures = { browserErrors: string[] }
 
@@ -62,6 +63,49 @@ test('lists the live catalog and renders all 15 guide pages after direct navigat
 
   await page.reload()
   await expect(page.getByRole('heading', { level: 1, name: destinations.at(-1)?.name_en })).toBeVisible()
+})
+
+test('pins Tiruchirappalli in the desktop sidebar and keeps the map visible while scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 870 })
+  await page.goto('/destinations/tiruchirappalli')
+  const sidebar = page.getByRole('complementary', { name: 'Map and visit information' })
+  const map = sidebar.getByRole('region', { name: 'Location map' })
+  const frame = map.locator('iframe[title="OpenStreetMap of Tiruchirappalli"]')
+  await expect(frame).toHaveAttribute('loading', 'lazy')
+  const embed = new URL((await frame.getAttribute('src'))!)
+  expect(embed.href).toMatch(/^https:\/\/www\.openstreetmap\.org\/export\/embed\.html\?/)
+  expect(embed.searchParams.get('marker')).toBe('10.80644,78.68917')
+  await expect(map.getByRole('link', { name: 'Open full map' })).toHaveAttribute('href', /mlat=10\.80644&mlon=78\.68917/)
+
+  const shopping = page.getByRole('heading', { name: 'Shopping', exact: true })
+  await shopping.scrollIntoViewIfNeeded()
+  const [mapBox, shoppingBox] = await Promise.all([map.boundingBox(), shopping.boundingBox()])
+  expect(mapBox!.x).toBeGreaterThan(shoppingBox!.x + shoppingBox!.width)
+  expect(mapBox!.y).toBeLessThan(40)
+  await expect(sidebar.getByRole('heading', { name: 'Best time to visit' })).toBeVisible()
+})
+
+test('offers the map jump link on mobile and an external search for guides without coordinates', async ({ page, request }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/destinations/new-delhi')
+  await page.getByRole('navigation', { name: 'On this page' }).getByRole('link', { name: 'Map', exact: true }).click()
+  const map = page.getByRole('region', { name: 'Location map' })
+  await expect(map).toBeFocused()
+  await expect(map.locator('iframe[title="OpenStreetMap of New Delhi"]'))
+    .toHaveAttribute('src', /marker=28\.6139%2C77\.2089/)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
+
+  const destination = await (await request.get('/api/destinations/new-delhi')).json() as Destination
+  await page.route('**/api/destinations/constructor', (route) => route.fulfill({
+    json: { ...destination, slug: 'constructor', name_en: 'Example Place' },
+  }))
+  await page.goto('/destinations/constructor')
+  await expect(map.locator('iframe')).toHaveCount(0)
+  const search = map.getByRole('link', { name: 'Find on OpenStreetMap' })
+  await expect(search).toBeVisible()
+  const url = new URL((await search.getAttribute('href'))!)
+  expect(url.origin).toBe('https://www.openstreetmap.org')
+  expect(url.searchParams.get('query')).toBe('Example Place, delhi, India')
 })
 
 test('changes regions, scopes alias search, and restores the selection on reload', async ({ page }) => {

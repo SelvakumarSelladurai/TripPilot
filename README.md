@@ -69,8 +69,8 @@ docker compose down                   # stop (add -v to also delete the database
 Open **States & Territories** beside **Destinations** to choose a region from the `/states` directory.
 Home and Destinations share the selection, including through links and reloads, for example `/?state=kerala` and
 `/destinations?state=kerala`.
-The nationwide starter guides cover key attractions. The editorial collections and Travel Buddy
-use Tamil Nadu guides. [Ministry of Tourism state directory](https://www.prod.incredibleindia.gov.in/content/incredible-india-v2/en/destinations/states.html)
+The nationwide starter guides cover key attractions. The editorial collections focus on Tamil
+Nadu. [Ministry of Tourism state directory](https://www.prod.incredibleindia.gov.in/content/incredible-india-v2/en/destinations/states.html)
 
 Each guide includes a state slug, name, district, description, aliases, and highlight lists.
 Tamil names and visiting seasons are included where available.
@@ -84,21 +84,23 @@ returns HTTP 422. A database connection failure returns HTTP 503.
 
 ## AI Travel Buddy
 
-Open **Travel Buddy** in the bottom corner to ask a question from any page. Closing the panel
-keeps the conversation available as you browse. The full-page chat is also available at `/buddy`.
-In either composer, press Enter to send or Shift+Enter to add a line break.
+Open **Travel Buddy** in the bottom corner or go to `/buddy`. Both views share a conversation
+and draft while you browse. Select a follow-up to send it, stop a response to retry it later,
+or select **New chat** to clear your conversation. Press Enter to send or Shift+Enter for a new line.
 
 `POST /api/buddy/chat` accepts a JSON body with a `message` of up to 500 characters.
 For example, `{"message":"What should I do in Trichy?"}` returns a short answer and guide
 references keyed by canonical destination slug. The `/buddy` page links those references to
-the destination guides. It sends `previous_destination_slug` for a short follow-up such as
-“What about food?” after an answer about a single destination.
+the destination guides. It sends `previous_destination_slug` after an answer about one place
+or `previous_destination_slugs` for up to five places. A short question such as “What about
+food?” can reuse that context.
 
 The response includes `message` and `guides`. Each guide has a canonical `slug`, a `name`, and
-`sections` containing `title` and `items`. Guide links point to `/destinations/{slug}`.
+`sections` containing `title` and `items`. Guide links point to `/destinations/{slug}`. Optional
+`suggested_topics` list follow-ups with supporting information in the guides.
 
-Buddy reads the 15-destination catalog from PostgreSQL, matches English and Tamil names and aliases,
-then selects sections by topic. A short topic-only follow-up can reuse the previous destination.
+Buddy searches the nationwide PostgreSQL catalog and matches English and Tamil names and aliases.
+Ask “Where should I go in Kerala?” for a few guides from a region or name destinations to compare.
 For a comparison, Buddy gives each matched destination a turn when filling the model context.
 
 Buddy also responds to greetings, common small talk, and general itinerary planning questions.
@@ -114,7 +116,8 @@ information from elsewhere.
 
 The rules-based answer is used when Gemini is disabled or has no key, the context limits cannot
 cover the destinations, or the model call fails, times out, is rate-limited, or returns invalid
-output. The app starts without credentials. Conversation history lives in the open Buddy page.
+output. The app starts without credentials. Conversation history stays in memory until you start a
+new chat, reload, or leave the app.
 
 To enable Gemini, set `BUDDY_GEMINI_ENABLED=true` and add `GEMINI_API_KEY` to the git-ignored
 `.env` used by Compose (or the backend environment for local development), then run
@@ -289,6 +292,11 @@ to its credit. Home and destination guides serve resized WebP photographs from W
 Commons. The About page shows each source, author and license, including for resized copies
 under share-alike terms.
 [Photography credits manifest](frontend/src/assets/photos/credits.json)
+
+Destination guides show a location map using the OpenStreetMap embed. The map loads as it
+approaches the viewport and links to the full map. Bundled map centres use Wikimedia destination
+coordinates. A guide without coordinates links directly to an OpenStreetMap search.
+[OpenStreetMap embed](https://wiki.openstreetmap.org/wiki/Export)
 
 ## Quality checks
 

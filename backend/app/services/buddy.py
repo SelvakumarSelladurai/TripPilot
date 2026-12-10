@@ -8,8 +8,15 @@ from itertools import zip_longest
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import Settings
+from app.core.regions import REGIONS
 from app.db.database import Database
-from app.schemas.buddy import BuddyGuide, BuddyRequest, BuddyResponse, BuddySection
+from app.schemas.buddy import (
+    BUDDY_CONTEXT_LIMIT,
+    BuddyGuide,
+    BuddyRequest,
+    BuddyResponse,
+    BuddySection,
+)
 from app.schemas.destinations import DestinationResponse
 from app.services.buddy_gemini import synthesize
 from app.services.destination_matching import match_places
@@ -20,7 +27,7 @@ from app.services.trip_drafts import requests_draft
 
 logger = logging.getLogger(__name__)
 
-FOLLOW_UP = re.compile(r"^(?:and |(?:what|how) about (?:the )?)?")
+FOLLOW_UP = re.compile(r"^(?:and\s+)?(?:(?:what|how) about\s+(?:the\s+)?)?")
 OVERVIEW = re.compile(
     r"(?:tell me about|what (?:should|can) i (?:do|see)|things to do|what to do|"
     r"what is there to (?:do|see)|compare|plan (?:a|my) trip|travel guide|itinerary)"
@@ -34,7 +41,7 @@ GREETING = r"(?:h+i+|hello|hey|good (?:morning|afternoon|evening))"
 SOCIAL_REPLIES = (
     (
         r"வணக்கம்",
-        "வணக்கம்! நான் TripPilot பயணத் தோழன். தமிழ்நாட்டில் எதைப் பற்றி பேசலாம்?",
+        "வணக்கம்! நான் TripPilot பயணத் தோழன். இந்தியாவில் எந்த இடத்தைப் பற்றி பேசலாம்?",
     ),
     (
         rf"(?:{GREETING} )?(?:how are you(?: doing)?|how are things|whats up|hows it going)",
@@ -51,7 +58,7 @@ SOCIAL_REPLIES = (
     (
         rf"(?:{GREETING} )?(?:who are you|whats your name|what can you (?:do|help me with))",
         "I’m TripPilot’s Travel Buddy. We can chat or talk through travel ideas, food, places "
-        "to visit, and when to go in Tamil Nadu.",
+        "to visit, and when to go across India.",
     ),
     (
         rf"(?:{GREETING} )?(?:tell me a joke|make me laugh)",
@@ -68,15 +75,20 @@ SOCIAL_REPLIES = (
 GENERAL_TRIP_QUESTION = re.compile(
     r"(?:(?:can you )?help me plan (?:a|my) (?:trip|vacation)|"
     r"i (?:need|want) (?:some )?(?:travel ideas|trip ideas)|"
-    r"where should i (?:go|travel|visit)|where can i go|"
-    r"what are (?:some |the best )?places to visit)"
-    r"(?: (?:in|to|around) tamil nadu)?"
+    r"where should i (?:go|travel|visit)|where can i go|what can i visit|"
+    r"what are (?:some |the best )?places to visit|(?:can you )?recommend (?:places|destinations))"
+)
+REGIONAL_DISCOVERY = re.compile(
+    rf"(?:{GENERAL_TRIP_QUESTION.pattern} (?:in|to|around) )?(?P<region>.+)"
 )
 
 
 def _conversational_text(text: str) -> str:
     text = re.sub(r"[’']", "", _normalize(text))
     return " ".join(re.sub(r"[^\w\s\u0b80-\u0bff]", " ", text).split())
+
+
+REGION_BY_NAME = {_conversational_text(region.name): region for region in REGIONS}
 
 
 LIVE_DETAILS = _phrases(
@@ -168,25 +180,57 @@ TOPICS = (
 )
 
 
+def _topic_only_follow_up(question: str) -> bool:
+    follow_up = FOLLOW_UP.sub("", question, count=1).rstrip("?!.,").strip()
+    return LIVE_DETAILS.fullmatch(follow_up) is not None or any(
+        follow_up == title.casefold() or pattern.fullmatch(follow_up)
+        for _, title, pattern in TOPICS
+    )
+
+
+def _suggest_topics(answer: BuddyResponse, places: list[DestinationResponse]) -> list[str]:
+    if not 1 <= len(places) <= BUDDY_CONTEXT_LIMIT:
+        return []
+    displayed = {section.title for guide in answer.guides for section in guide.sections}
+    available = [
+        {key for key, items in place.highlights.model_dump().items() if items}
+        | ({"best_time_to_visit"} if place.best_time_to_visit else set())
+        for place in places
+    ]
+    return [
+        title
+        for key, title, _ in TOPICS
+        if title not in displayed and all(key in keys for keys in available)
+    ][:4]
+
+
 def _retrieve_guides(request: BuddyRequest, catalog: list[DestinationResponse]) -> BuddyResponse:
     question = _normalize(request.message)
     places, topic_text = match_places(question, catalog)
     topics = [(key, title) for key, title, pattern in TOPICS if pattern.search(topic_text)]
+    region = None
+
+    if not places:
+        discovery = REGIONAL_DISCOVERY.fullmatch(_conversational_text(question))
+        region = REGION_BY_NAME.get(discovery["region"]) if discovery else None
+        if region:
+            places = [place for place in catalog if place.state == region.slug][:3]
 
     # Only reuse context for short topic-only follow-ups. An unknown new place must not
     # inherit the previous destination.
-    if not places and request.previous_destination_slug:
-        follow_up = FOLLOW_UP.sub("", question, count=1).rstrip("?!.,").strip()
-        if LIVE_DETAILS.fullmatch(follow_up) or any(
-            pattern.fullmatch(follow_up) for _, _, pattern in TOPICS
-        ):
-            places = [place for place in catalog if place.slug == request.previous_destination_slug]
+    if not places and _topic_only_follow_up(question):
+        previous_slugs = request.previous_destination_slugs
+        if not previous_slugs and request.previous_destination_slug:
+            previous_slugs = [request.previous_destination_slug]
+        catalog_by_slug = {place.slug: place for place in catalog}
+        if all(slug in catalog_by_slug for slug in previous_slugs):
+            places = [catalog_by_slug[slug] for slug in dict.fromkeys(previous_slugs)]
 
     if not places:
         if GENERAL_TRIP_QUESTION.fullmatch(_conversational_text(topic_text)):
             return BuddyResponse(
-                message="Let’s find a trip that suits you. How much time do you have, and are "
-                "you more interested in hill stations, the coast, temples, or local food?",
+                message="Which state or union territory would you like to explore? Try “Kerala” "
+                "or name a destination if you already have one in mind.",
                 guides=[],
             )
         return BuddyResponse(
@@ -204,11 +248,11 @@ def _retrieve_guides(request: BuddyRequest, catalog: list[DestinationResponse]) 
             ],
         )
 
-    overview = not topics and (
-        not topic_text.strip("?!., ") or OVERVIEW.search(topic_text) is not None
+    overview = (
+        region is not None
+        or not topics
+        and (not topic_text.strip("?!., ") or OVERVIEW.search(topic_text) is not None)
     )
-    message = "Here’s what I found in the TripPilot guides." if topics or overview else CATALOG_GAP
-
     guides = []
     for place in places:
         highlights = place.highlights.model_dump()
@@ -227,8 +271,20 @@ def _retrieve_guides(request: BuddyRequest, catalog: list[DestinationResponse]) 
                 if highlights[key]
             ]
         )
-        guides.append(BuddyGuide(slug=place.slug, name=place.name_en, sections=sections))
+        guides.append(
+            BuddyGuide(
+                slug=place.slug, name=place.name_en, sections=[s for s in sections if s.items]
+            )
+        )
 
+    if region:
+        message = f"Here are a few places to explore in {region.name}."
+    elif all(guide.sections for guide in guides):
+        message = "Here’s what I found in the TripPilot guides."
+    elif any(guide.sections for guide in guides):
+        message = "The guides cover this topic for some of these destinations."
+    else:
+        message = CATALOG_GAP
     return BuddyResponse(message=message, guides=guides)
 
 
@@ -282,8 +338,12 @@ async def answer_question(db: Database, request: BuddyRequest, settings: Setting
             offer_trip_draft=True,
         )
 
-    catalog = await run_in_threadpool(list_destinations, db)
+    catalog = await run_in_threadpool(list_destinations, db, state=None)
     fallback = _retrieve_guides(request, catalog)
+    if fallback.guides:
+        catalog_by_slug = {place.slug: place for place in catalog}
+        places = [catalog_by_slug[guide.slug] for guide in fallback.guides]
+        fallback.suggested_topics = _suggest_topics(fallback, places)
     api_key = settings.gemini_api_key.get_secret_value().strip()
     if not settings.buddy_gemini_enabled or not api_key:
         return fallback
@@ -308,6 +368,7 @@ async def answer_question(db: Database, request: BuddyRequest, settings: Setting
         return BuddyResponse(
             message=CATALOG_GAP,
             guides=[guide.model_copy(update={"sections": []}) for guide in fallback.guides],
+            suggested_topics=fallback.suggested_topics,
         )
 
     cited_ids = set(result.source_ids)
@@ -327,4 +388,5 @@ async def answer_question(db: Database, request: BuddyRequest, settings: Setting
         guides=[
             guide.model_copy(update={"sections": cited[guide.slug]}) for guide in fallback.guides
         ],
+        suggested_topics=fallback.suggested_topics,
     )
