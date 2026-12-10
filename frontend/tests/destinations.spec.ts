@@ -26,6 +26,7 @@ const test = base.extend<Fixtures>({
 async function mockTraveler(page: Page) {
   await page.route('**/api/auth/me', (route) => route.fulfill({ json: { username: 'traveler' } }))
   await page.route('**/api/saved-destinations', (route) => route.fulfill({ json: [] }))
+  await page.route('**/api/buddy/conversations', (route) => route.fulfill({ json: [] }))
 }
 
 async function openHomeWithSession(page: Page) {

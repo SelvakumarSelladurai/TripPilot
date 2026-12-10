@@ -102,7 +102,7 @@ export function MainLayout() {
   }, [pathname, hash])
 
   return (
-    <BuddyConversationProvider state={region.state} regionName={region.regionName} destination={destination}>
+    <BuddyConversationProvider account={account} state={region.state} regionName={region.regionName} destination={destination}>
       <div className="flex min-h-dvh flex-col">
         <a className="fixed top-4 left-4 z-5 -translate-y-[180%] rounded-lg bg-paper px-4 py-[0.65rem] text-brand-900 transition-transform duration-200 focus:translate-y-0" href="#main-content">Skip to main content</a>
         <SiteHeader locationFor={locationFor} account={account} />

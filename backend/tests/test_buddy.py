@@ -381,3 +381,22 @@ def test_unavailable_synthesis_uses_full_catalog_fallback(
     assert response.json()["message"] == "Here’s what I found in the TripPilot guides."
     assert [guide["slug"] for guide in response.json()["guides"]] == ["chennai", "coimbatore"]
     assert all(len(guide["sections"]) == 2 for guide in response.json()["guides"])
+
+
+def test_saved_conversations_require_session_and_csrf_header(client: TestClient) -> None:
+    from app.services.buddy_conversations import derive_title
+
+    assert derive_title("  What   about Trichy?  ") == "What about Trichy?"
+    assert len(derive_title("x " * 60)) <= 80
+    assert derive_title("x " * 60).endswith("…")
+
+    assert client.get("/api/buddy/conversations").status_code == 401
+    assert client.post("/api/buddy/conversations", json={"message": "Trichy"}).status_code == 403
+    assert (
+        client.post(
+            "/api/buddy/conversations",
+            json={"message": "Trichy"},
+            headers={"X-TripPilot-Auth": "1"},
+        ).status_code
+        == 401
+    )
