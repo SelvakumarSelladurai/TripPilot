@@ -13,7 +13,7 @@ import { register, signIn } from '@/services/authService'
 import { btnNav, textLink } from '@/utils/ui'
 
 const authInputClass =
-  'input input-bordered box-border min-h-[3.1rem] w-full min-w-0 rounded-xl border-[#c8d2c6] bg-white px-[0.8rem] py-[0.65rem] text-base text-ink focus:border-brand-600 focus-visible:outline-offset-2'
+  'input input-bordered box-border min-h-[3.1rem] w-full min-w-0 rounded-xl border-[#c8d2c6] bg-white px-[0.8rem] py-[0.65rem] text-base text-ink transition-[border-color,box-shadow] duration-200 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 focus-visible:outline-offset-2'
 
 function accountError(error: unknown): string {
   if (error instanceof ApiError) {
@@ -88,7 +88,7 @@ export function SignInPage({ creating = false }: { creating?: boolean }) {
               minLength={creating ? 15 : undefined} maxLength={128}
               aria-describedby={creating ? 'password-hint' : undefined} />
             <button
-              className="absolute inset-y-0 end-[0.2rem] grid w-11 place-items-center text-brand-700 focus-visible:rounded-[0.6rem] focus-visible:outline-offset-[-4px]"
+              className="absolute inset-y-0 end-[0.2rem] grid w-11 place-items-center text-brand-700 transition-colors duration-200 hover:text-brand-900 focus-visible:rounded-[0.6rem] focus-visible:outline-offset-[-4px]"
               type="button" aria-controls="account-password"
               aria-label={showPassword ? 'Hide password' : 'Show password'}
               onClick={() => setShowPassword(!showPassword)}>
@@ -97,14 +97,14 @@ export function SignInPage({ creating = false }: { creating?: boolean }) {
           </div>
           {creating && <small className="text-muted" id="password-hint">Use at least 15 characters.</small>}
         </div>
-        {error && <p className="!text-[#8b2d20]" role="alert">{error}</p>}
+        {error && <p className="!text-[#8b2d20] motion-safe:animate-scale-in" role="alert">{error}</p>}
         <button
           type="submit"
-          className="btn btn-secondary h-auto min-h-[3.2rem] w-full justify-center gap-[0.55rem] rounded-lg border-transparent bg-saffron-400 px-4 py-[0.65rem] font-bold text-brand-900 shadow-none hover:border-transparent hover:bg-saffron-100 disabled:cursor-wait disabled:opacity-70"
+          className="group btn btn-secondary h-auto min-h-[3.2rem] w-full justify-center gap-[0.55rem] rounded-lg border-transparent bg-saffron-400 px-4 py-[0.65rem] font-bold text-brand-900 shadow-none transition-[background-color,transform,box-shadow] duration-200 ease-out hover:border-transparent hover:bg-saffron-100 motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0 disabled:cursor-wait disabled:opacity-70 disabled:transform-none"
           disabled={pending}
         >
           {pending ? (creating ? 'Creating account…' : 'Signing in…') : title}
-          <ArrowRight size={17} aria-hidden="true" />
+          <ArrowRight className="transition-transform duration-200 group-hover:translate-x-0.5" size={17} aria-hidden="true" />
         </button>
       </form>
       <div className="grid justify-items-center gap-[0.85rem] border-t border-rule pt-[1.1rem]">

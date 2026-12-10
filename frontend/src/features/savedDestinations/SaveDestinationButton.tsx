@@ -63,7 +63,7 @@ function AccountSaveButton({ username, destination, onRemoved, className = 'mt-[
         <Icon size={17} aria-hidden="true" /> {isError ? 'Try again' : onRemoved ? 'Remove' : saved ? 'Saved' : 'Save'}
       </button>
       {mutation.isError && (
-        <p className="mt-[0.4rem] text-[0.86rem] text-muted" role="alert">
+        <p className="mt-[0.4rem] text-[0.86rem] text-muted motion-safe:animate-scale-in" role="alert">
           {'status' in mutation.error && mutation.error.status === 401
             ? <Link className={textLink} to={savedDestinationsSignIn}>Sign in again to save destinations</Link>
             : `Couldn’t ${removing ? 'remove' : 'save'} this destination. Try again.`}

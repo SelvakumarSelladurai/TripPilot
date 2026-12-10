@@ -26,14 +26,14 @@ export function BuddyWidget() {
       <button
         type="button"
         ref={launcher}
-        className="btn fixed end-(--buddy-inline-offset) bottom-(--buddy-block-offset) z-10 flex h-auto min-h-12 items-center gap-2 rounded-full border border-brand-500 bg-brand-900 px-4 py-2 font-bold text-paper shadow-[0_0.4rem_1.15rem_rgb(25_47_36/23%)] hover:border-brand-500 hover:bg-brand-700"
+        className="btn fixed end-(--buddy-inline-offset) bottom-(--buddy-block-offset) z-10 flex h-auto min-h-12 items-center gap-2 rounded-full border border-brand-500 bg-brand-900 px-4 py-2 font-bold text-paper shadow-[0_0.4rem_1.15rem_rgb(25_47_36/23%)] transition-[background-color,border-color,transform,box-shadow] duration-200 ease-out hover:border-brand-500 hover:bg-brand-700 motion-safe:hover:-translate-y-0.5 motion-safe:hover:shadow-[0_0.65rem_1.5rem_rgb(25_47_36/30%)] motion-safe:active:scale-95"
         aria-expanded={open}
         aria-controls={panelId}
         aria-haspopup="dialog"
         aria-label={open ? 'Close Travel Buddy' : 'Open Travel Buddy'}
         onClick={() => setOpen(!open)}
       >
-        {open ? <X size={20} aria-hidden="true" /> : <Sparkles className="text-saffron-100" size={20} aria-hidden="true" />}
+        {open ? <X className="transition-transform duration-200" size={20} aria-hidden="true" /> : <Sparkles className="text-saffron-100 motion-safe:animate-sparkle-pulse" size={20} aria-hidden="true" />}
         <span>Travel Buddy</span>
       </button>
       <section

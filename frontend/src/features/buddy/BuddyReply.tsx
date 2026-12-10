@@ -2,7 +2,7 @@ import { ArrowUpRight, BookOpen, RotateCcw, Sparkles } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { tripDraftPath } from '@/features/auth/signInNavigation'
-import { btnNav, textLink } from '@/utils/ui'
+import { btnNav, cardHover, textLink } from '@/utils/ui'
 
 import type { BuddyTurn } from './conversation'
 
@@ -13,7 +13,7 @@ export function BuddyReply({ turn, pending, onRetry, onNavigate }: {
   onNavigate?: () => void
 }) {
   return (
-    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2.5">
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2.5 motion-safe:animate-chat-enter">
       <span className="grid size-8 place-items-center rounded-xl border border-saffron-100 bg-saffron-100/55 text-brand-700" aria-hidden="true">
         <Sparkles size={16} />
       </span>
@@ -30,10 +30,14 @@ export function BuddyReply({ turn, pending, onRetry, onNavigate }: {
               )}
               {turn.answer.guides.length > 0 && (
                 <div className="mt-3 grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))]">
-                  {turn.answer.guides.map((guide) => (
-                    <div className="min-w-0 rounded-xl border border-brand-100 bg-paper p-3" key={guide.slug}>
+                  {turn.answer.guides.map((guide, index) => (
+                    <div
+                      style={{ animationDelay: `${index * 60}ms` }}
+                      className={`group min-w-0 rounded-xl border border-brand-100 bg-paper p-3 ${cardHover} motion-safe:animate-card-enter`}
+                      key={guide.slug}
+                    >
                       <div className="flex items-start gap-2">
-                        <BookOpen className="mt-0.5 shrink-0 text-brand-600" size={16} aria-hidden="true" />
+                        <BookOpen className="mt-0.5 shrink-0 text-brand-600 transition-transform duration-200 group-hover:scale-110" size={16} aria-hidden="true" />
                         <h3 className="text-[1.25rem] text-brand-900">{guide.name}</h3>
                       </div>
                       {guide.sections.map((section) => (

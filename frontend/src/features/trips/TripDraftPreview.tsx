@@ -55,7 +55,7 @@ export function TripDraftPreview({ draft, username, headingRef }: {
   }
 
   return (
-    <section aria-labelledby="draft-preview-title">
+    <section className="motion-safe:animate-fade-up" aria-labelledby="draft-preview-title">
       <h2 id="draft-preview-title" tabIndex={-1} ref={headingRef}>Review your draft</h2>
       <p className="mt-[0.4rem] text-muted" role="status">
         {draft.source === 'gemini' ? 'Arranged by Gemini from TripPilot guides.' : 'Catalog draft from TripPilot guides.'}

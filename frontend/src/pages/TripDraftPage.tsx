@@ -82,8 +82,10 @@ function TripDraftWorkspace({ initialPrompt }: { initialPrompt: string }) {
   return (
     <>
       <header className={catalogHeader}>
-        <div className={pageContainer}>
-          <Link className={textLink} to={withDestinationState('/trips', state)}><ArrowLeft size={17} aria-hidden="true" /> All trips</Link>
+        <div className={`${pageContainer} motion-safe:animate-fade-up`}>
+          <Link className={`group ${textLink}`} to={withDestinationState('/trips', state)}>
+            <ArrowLeft className="transition-transform duration-200 group-hover:-translate-x-0.5" size={17} aria-hidden="true" /> All trips
+          </Link>
           <h1>Draft a trip</h1>
           <p className="mt-2 text-muted">Tell Travel Buddy where you want to go, then review the stops before saving.</p>
         </div>
@@ -101,7 +103,7 @@ function TripDraftWorkspace({ initialPrompt }: { initialPrompt: string }) {
             <label className="grid w-full grid-cols-1 gap-[0.35rem] font-semibold">
               What would you like to plan?
               <textarea
-                className="textarea textarea-bordered w-full resize-y rounded-lg border-rule bg-paper px-[0.7rem] py-[0.6rem] text-base font-medium text-brand-900 focus:border-brand-600 focus:outline-none"
+                className="textarea textarea-bordered w-full resize-y rounded-lg border-rule bg-paper px-[0.7rem] py-[0.6rem] text-base font-medium text-brand-900 transition-[border-color,box-shadow] duration-200 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 focus:outline-none"
                 value={prompt}
                 onChange={(event) => setPrompt(event.currentTarget.value)}
                 maxLength={500}
