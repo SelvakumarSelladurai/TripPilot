@@ -249,7 +249,7 @@ export function TripEditor({ trip, username, state, refreshing }: {
                 </div>
               )}
             </section>
-            <TripRouteMap days={trip.days} activeDay={activeDay} />
+            <TripRouteMap days={trip.days} activeDay={activeDay} tripId={trip.id} username={username} revision={trip.revision} />
           </div>
           <aside className="grid gap-[0.8rem]">
             <TripDestinationPicker

@@ -1,0 +1,238 @@
+{
+  "madurai": {
+    "latitude": 9.9252,
+    "longitude": 78.1198
+  },
+  "ooty": {
+    "latitude": 11.40861,
+    "longitude": 76.69389
+  },
+  "chennai": {
+    "latitude": 13.0825,
+    "longitude": 80.275
+  },
+  "kodaikanal": {
+    "latitude": 10.23333,
+    "longitude": 77.48333
+  },
+  "kanyakumari": {
+    "latitude": 8.0883,
+    "longitude": 77.5385
+  },
+  "thanjavur": {
+    "latitude": 10.78694,
+    "longitude": 79.13778
+  },
+  "coimbatore": {
+    "latitude": 11.00083,
+    "longitude": 76.96333
+  },
+  "mahabalipuram": {
+    "latitude": 12.61972,
+    "longitude": 80.19444
+  },
+  "rameswaram": {
+    "latitude": 9.28,
+    "longitude": 79.3
+  },
+  "kanchipuram": {
+    "latitude": 12.83201,
+    "longitude": 79.70366
+  },
+  "tiruchirappalli": {
+    "latitude": 10.80644,
+    "longitude": 78.68917
+  },
+  "velankanni": {
+    "latitude": 10.6819,
+    "longitude": 79.8437
+  },
+  "palani": {
+    "latitude": 10.45,
+    "longitude": 77.5161
+  },
+  "yercaud": {
+    "latitude": 11.7794,
+    "longitude": 78.2034
+  },
+  "thoothukudi": {
+    "latitude": 8.80556,
+    "longitude": 78.145
+  },
+  "tirupati": {
+    "latitude": 13.6355,
+    "longitude": 79.4236
+  },
+  "visakhapatnam": {
+    "latitude": 17.69389,
+    "longitude": 83.29222
+  },
+  "tawang": {
+    "latitude": 27.58833,
+    "longitude": 91.86528
+  },
+  "kaziranga": {
+    "latitude": 26.66667,
+    "longitude": 93.35
+  },
+  "bodh-gaya": {
+    "latitude": 24.695,
+    "longitude": 84.9925
+  },
+  "chitrakote-falls": {
+    "latitude": 19.2065,
+    "longitude": 81.69998
+  },
+  "old-goa": {
+    "latitude": 15.50238,
+    "longitude": 73.91175
+  },
+  "panaji": {
+    "latitude": 15.49889,
+    "longitude": 73.82778
+  },
+  "ahmedabad": {
+    "latitude": 23.0225,
+    "longitude": 72.57139
+  },
+  "kurukshetra": {
+    "latitude": 29.96572,
+    "longitude": 76.83701
+  },
+  "shimla": {
+    "latitude": 31.10333,
+    "longitude": 77.17222
+  },
+  "ranchi": {
+    "latitude": 23.35556,
+    "longitude": 85.33472
+  },
+  "bengaluru": {
+    "latitude": 12.97889,
+    "longitude": 77.59167
+  },
+  "mysuru": {
+    "latitude": 12.30861,
+    "longitude": 76.65306
+  },
+  "hampi": {
+    "latitude": 15.33444,
+    "longitude": 76.46222
+  },
+  "kochi": {
+    "latitude": 9.93119,
+    "longitude": 76.26731
+  },
+  "munnar": {
+    "latitude": 10.08917,
+    "longitude": 77.05972
+  },
+  "alappuzha": {
+    "latitude": 9.4981,
+    "longitude": 76.3388
+  },
+  "khajuraho": {
+    "latitude": 24.8528,
+    "longitude": 79.92549
+  },
+  "mumbai": {
+    "latitude": 19.07611,
+    "longitude": 72.8775
+  },
+  "pune": {
+    "latitude": 18.52111,
+    "longitude": 73.85528
+  },
+  "imphal": {
+    "latitude": 24.8074,
+    "longitude": 93.9384
+  },
+  "shillong": {
+    "latitude": 25.58222,
+    "longitude": 91.89444
+  },
+  "aizawl": {
+    "latitude": 23.73333,
+    "longitude": 92.71667
+  },
+  "kohima": {
+    "latitude": 25.66667,
+    "longitude": 94.11944
+  },
+  "bhubaneswar": {
+    "latitude": 20.295,
+    "longitude": 85.825
+  },
+  "amritsar": {
+    "latitude": 31.62692,
+    "longitude": 74.87704
+  },
+  "jaipur": {
+    "latitude": 26.915,
+    "longitude": 75.82
+  },
+  "udaipur": {
+    "latitude": 24.58333,
+    "longitude": 73.68333
+  },
+  "gangtok": {
+    "latitude": 27.33,
+    "longitude": 88.62
+  },
+  "hyderabad": {
+    "latitude": 17.36167,
+    "longitude": 78.47472
+  },
+  "agartala": {
+    "latitude": 23.83139,
+    "longitude": 91.28694
+  },
+  "agra": {
+    "latitude": 27.18,
+    "longitude": 78.02
+  },
+  "varanasi": {
+    "latitude": 25.31889,
+    "longitude": 83.01278
+  },
+  "rishikesh": {
+    "latitude": 30.10833,
+    "longitude": 78.29722
+  },
+  "kolkata": {
+    "latitude": 22.5675,
+    "longitude": 88.37
+  },
+  "sri-vijaya-puram": {
+    "latitude": 11.66833,
+    "longitude": 92.73778
+  },
+  "chandigarh": {
+    "latitude": 30.7333,
+    "longitude": 76.7797
+  },
+  "diu": {
+    "latitude": 20.71583,
+    "longitude": 70.98583
+  },
+  "new-delhi": {
+    "latitude": 28.6139,
+    "longitude": 77.2089
+  },
+  "srinagar": {
+    "latitude": 34.09111,
+    "longitude": 74.80611
+  },
+  "leh": {
+    "latitude": 34.15287,
+    "longitude": 77.57726
+  },
+  "kavaratti": {
+    "latitude": 10.56667,
+    "longitude": 72.63889
+  },
+  "puducherry": {
+    "latitude": 11.93401,
+    "longitude": 79.82903
+  }
+}

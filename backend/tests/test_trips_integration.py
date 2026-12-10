@@ -152,3 +152,134 @@ def test_drafts_use_private_saved_places_and_save_only_after_review(
         assert trip["revision"] == 1
     finally:
         client.cookies.clear()
+
+
+def test_trip_route_enforces_account_isolation_and_keeps_edits_independent_of_provider(
+    catalog_client: TestClient, catalog_settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import httpx2
+    from pydantic import SecretStr
+
+    from app.services import routing
+
+    routing.clear_route_cache()
+    sign_in(catalog_client, "route_owner")
+    try:
+        created = catalog_client.post(
+            TRIPS,
+            json={
+                "title": "Tamil Nadu Drive",
+                "day_count": 2,
+                "days": [["coimbatore", "chennai"], ["madurai"]],
+            },
+            headers=HEADERS,
+        )
+        assert created.status_code == 201
+        trip_id = created.json()["id"]
+        route_path = f"{TRIPS}/{trip_id}/route"
+
+        # Disabled provider still returns ordered legs without errors.
+        disabled = catalog_client.get(route_path)
+        assert disabled.status_code == 200
+        assert disabled.headers["cache-control"] == "no-store"
+        disabled_body = disabled.json()
+        assert disabled_body["provider"] is None
+        assert disabled_body["provider_status"] == "disabled"
+        assert [(leg["from_slug"], leg["to_slug"]) for leg in disabled_body["legs"]] == [
+            ("coimbatore", "chennai"),
+            ("chennai", "madurai"),
+        ]
+        assert catalog_client.get(f"{route_path}?day=0").status_code == 422
+
+        # Another account cannot read this trip's route; signed-out requests fail with 401.
+        with TestClient(create_app(catalog_settings)) as other:
+            assert other.get(route_path).status_code == 401
+            sign_in(other, "route_other")
+            assert other.get(route_path).status_code == 404
+
+        # Enable mocked ORS routing on an app instance sharing the test schema.
+        async def ok_ors(_request: httpx2.Request) -> httpx2.Response:
+            return httpx2.Response(
+                200,
+                json={
+                    "type": "FeatureCollection",
+                    "features": [
+                        {
+                            "type": "Feature",
+                            "geometry": {
+                                "type": "LineString",
+                                "coordinates": [
+                                    [76.96333, 11.00083],
+                                    [78.5, 11.8],
+                                    [80.275, 13.0825],
+                                    [78.1198, 9.9252],
+                                ],
+                            },
+                            "properties": {
+                                "way_points": [0, 2, 3],
+                                "segments": [
+                                    {"distance": 497000, "duration": 29700},
+                                    {"distance": 462000, "duration": 27000},
+                                ],
+                            },
+                        }
+                    ],
+                },
+            )
+
+        monkeypatch.setattr(
+            routing,
+            "_build_http_client",
+            lambda timeout: httpx2.AsyncClient(
+                transport=httpx2.MockTransport(ok_ors), timeout=timeout
+            ),
+        )
+        enabled_settings = catalog_settings.model_copy(
+            update={
+                "routing_ors_enabled": True,
+                "routing_ors_api_key": SecretStr("ors-integration-key"),
+            }
+        )
+        with TestClient(create_app(enabled_settings)) as ors_client:
+            sign_in(ors_client, "route_owner", register=False)
+            full_route = ors_client.get(route_path)
+            assert full_route.status_code == 200
+            full_data = full_route.json()
+            assert full_data["provider"] == "openrouteservice"
+            assert full_data["provider_status"] == "ok"
+            assert full_data["legs"][0]["distance_meters"] == 497000
+            assert full_data["legs"][1]["distance_meters"] == 462000
+
+            day1_route = ors_client.get(f"{route_path}?day=1")
+            assert day1_route.status_code == 200
+            assert len(day1_route.json()["legs"]) == 1
+
+            # Provider failure must never block editing the itinerary.
+            routing.clear_route_cache()
+
+            async def failing_ors(_request: httpx2.Request) -> httpx2.Response:
+                return httpx2.Response(503, json={"error": "upstream unavailable"})
+
+            monkeypatch.setattr(
+                routing,
+                "_build_http_client",
+                lambda timeout: httpx2.AsyncClient(
+                    transport=httpx2.MockTransport(failing_ors), timeout=timeout
+                ),
+            )
+            revision = ors_client.get(f"{TRIPS}/{trip_id}").json()["revision"]
+            edit = ors_client.put(
+                f"{TRIPS}/{trip_id}",
+                json={
+                    "title": "Tamil Nadu Drive",
+                    "revision": revision,
+                    "days": [["chennai", "coimbatore"], ["madurai"]],
+                },
+                headers=HEADERS,
+            )
+            assert edit.status_code == 204
+            unavailable = ors_client.get(route_path)
+            assert unavailable.status_code == 200
+            assert unavailable.json()["provider_status"] == "unavailable"
+    finally:
+        catalog_client.cookies.clear()
