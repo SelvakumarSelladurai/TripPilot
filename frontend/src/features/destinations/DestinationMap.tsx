@@ -34,7 +34,7 @@ export function DestinationMap({ destination }: { destination: Destination }) {
 
   return (
     <section id="destination-map" tabIndex={-1} aria-labelledby="destination-map-title"
-      className="card min-w-0 scroll-mt-4 overflow-hidden rounded-panel border border-rule bg-paper">
+      className="card min-w-0 scroll-mt-4 overflow-hidden rounded-panel border border-rule bg-paper transition-[border-color,box-shadow] duration-200 hover:border-brand-500 motion-safe:animate-fade-up">
       <h2 id="destination-map-title" className="flex items-center gap-2 px-4 py-3.5 text-[1.5rem]">
         <MapPin size={20} className="shrink-0 text-brand-600" aria-hidden="true" /> Location map
       </h2>

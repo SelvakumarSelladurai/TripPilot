@@ -10,7 +10,7 @@ export function AccountPage() {
 
   return (
     <section className={`${pageContainer} ${sectionSpace} max-w-[33rem]`}>
-      <div className="card grid gap-5 rounded-panel border border-rule bg-paper p-[clamp(1rem,5vw,2.5rem)] wrap-anywhere">
+      <div className="card grid gap-5 rounded-panel border border-rule bg-paper p-[clamp(1rem,5vw,2.5rem)] wrap-anywhere motion-safe:animate-scale-in">
         <h1 className="text-[clamp(2rem,6vw,3.25rem)]">Your account</h1>
         <dl>
           <dt className="font-semibold">Username</dt>

@@ -16,7 +16,7 @@ const samplePrompts = [
   'Where should I eat in Kovai?',
   'When should I visit Ooty?',
 ]
-const headerAction = 'grid size-11 shrink-0 place-items-center rounded-xl text-paper hover:bg-white/12 focus-visible:outline-saffron-100 disabled:opacity-45'
+const headerAction = 'grid size-11 shrink-0 place-items-center rounded-xl text-paper transition-[background-color,transform] duration-200 hover:bg-white/12 motion-safe:active:scale-95 focus-visible:outline-saffron-100 disabled:opacity-45'
 
 export function BuddyChat({ fullChatPath, onMinimize }: {
   fullChatPath?: string
@@ -127,8 +127,8 @@ export function BuddyChat({ fullChatPath, onMinimize }: {
           }}
         >
           {empty && (
-            <div className={`mx-auto max-w-[34rem] ${compact ? 'py-3' : 'py-[clamp(1rem,4vh,2.75rem)]'}`}>
-              <span className="mb-3.5 grid size-12 place-items-center rounded-2xl border border-brand-100 bg-brand-50 text-brand-700" aria-hidden="true">
+            <div className={`mx-auto max-w-[34rem] motion-safe:animate-fade-up ${compact ? 'py-3' : 'py-[clamp(1rem,4vh,2.75rem)]'}`}>
+              <span className="mb-3.5 grid size-12 place-items-center rounded-2xl border border-brand-100 bg-brand-50 text-brand-700 motion-safe:animate-float-soft" aria-hidden="true">
                 <Compass size={26} />
               </span>
               <h3 className="text-[clamp(1.65rem,4vw,2.45rem)] text-brand-900">Where are you headed?</h3>
@@ -143,27 +143,27 @@ export function BuddyChat({ fullChatPath, onMinimize }: {
                 {starterPrompts.map((prompt) => (
                   <li key={prompt}>
                     <button
-                      className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-rule bg-paper/85 px-3 py-2 text-start text-sm font-semibold text-brand-700 hover:border-brand-500 hover:bg-brand-50"
+                      className="group flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-rule bg-paper/85 px-3 py-2 text-start text-sm font-semibold text-brand-700 transition-[background-color,border-color,transform] duration-200 ease-out hover:border-brand-500 hover:bg-brand-50 motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.99]"
                       type="button"
                       onClick={() => {
                         setMessage(prompt)
                         messageInput.current?.focus({ preventScroll: true })
                       }}
                     >
-                      {prompt} <ArrowUpRight className="shrink-0" size={15} aria-hidden="true" />
+                      {prompt} <ArrowUpRight className="shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" size={15} aria-hidden="true" />
                     </button>
                   </li>
                 ))}
               </ul>
-              <Link className={`${textLink} mt-3 text-sm`} to={tripDraftPath}>
-                Draft an itinerary <ArrowUpRight size={16} aria-hidden="true" />
+              <Link className={`group ${textLink} mt-3 text-sm`} to={tripDraftPath}>
+                Draft an itinerary <ArrowUpRight className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" size={16} aria-hidden="true" />
               </Link>
             </div>
           )}
           <div className="mx-auto max-w-[50rem] space-y-5 wrap-anywhere" role="log" aria-label="Conversation">
             {turns.map((turn) => (
               <div className="grid gap-3" key={turn.id}>
-                <p className="max-w-[92%] justify-self-end rounded-2xl rounded-tr-sm bg-brand-700 px-3.5 py-2.5 text-sm whitespace-pre-wrap text-paper sm:max-w-[83%] sm:text-base">
+                <p className="max-w-[92%] justify-self-end rounded-2xl rounded-tr-sm bg-brand-700 px-3.5 py-2.5 text-sm whitespace-pre-wrap text-paper motion-safe:animate-chat-enter sm:max-w-[83%] sm:text-base">
                   <span className="sr-only">You: </span>{turn.request.message}
                 </p>
                 <div ref={turn.id === turns.at(-1)?.id ? latestReply : undefined}>
@@ -176,16 +176,16 @@ export function BuddyChat({ fullChatPath, onMinimize }: {
             ))}
           </div>
           {topics && topics.length > 0 && (
-            <ul className="mx-auto mt-3 flex max-w-[50rem] flex-wrap gap-1.5 ps-2 sm:ps-10" aria-label="Suggested follow-up questions">
+            <ul className="mx-auto mt-3 flex max-w-[50rem] flex-wrap gap-1.5 ps-2 motion-safe:animate-fade-up sm:ps-10" aria-label="Suggested follow-up questions">
               {topics.map((topic) => (
                 <li key={topic}>
                   <button
-                    className="flex min-h-10 items-center gap-1.5 rounded-full border border-brand-100 bg-paper px-3 py-1.5 text-sm font-semibold text-brand-700 hover:border-brand-500 hover:bg-brand-50 disabled:opacity-55"
+                    className="group flex min-h-10 items-center gap-1.5 rounded-full border border-brand-100 bg-paper px-3 py-1.5 text-sm font-semibold text-brand-700 transition-[background-color,border-color,transform] duration-200 hover:border-brand-500 hover:bg-brand-50 motion-safe:active:scale-[0.97] disabled:opacity-55"
                     type="button"
                     disabled={pending}
                     onClick={() => submit(`What about ${topic.toLowerCase()}?`)}
                   >
-                    {topic} <ArrowUpRight size={13} aria-hidden="true" />
+                    {topic} <ArrowUpRight className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" size={13} aria-hidden="true" />
                   </button>
                 </li>
               ))}
@@ -194,7 +194,7 @@ export function BuddyChat({ fullChatPath, onMinimize }: {
         </div>
         {awayFromLatest && (
           <button
-            className="absolute end-4 bottom-2.5 flex min-h-10 items-center gap-1.5 rounded-full border border-brand-100 bg-paper px-3 text-sm font-bold text-brand-700 shadow-sm hover:bg-brand-50"
+            className="absolute end-4 bottom-2.5 flex min-h-10 items-center gap-1.5 rounded-full border border-brand-100 bg-paper px-3 text-sm font-bold text-brand-700 shadow-sm transition-[background-color,transform,box-shadow] duration-200 hover:bg-brand-50 motion-safe:animate-scale-in motion-safe:hover:-translate-y-0.5"
             type="button"
             onClick={() => {
               scrollToLatest()
@@ -219,7 +219,7 @@ export function BuddyChat({ fullChatPath, onMinimize }: {
             <span className="truncate" title={activePlaces}>Following up on {activePlaces}</span>
           </p>
         )}
-        <div className="flex items-end gap-2 rounded-xl border border-rule bg-ivory/75 p-1.5 focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-100">
+        <div className="flex items-end gap-2 rounded-xl border border-rule bg-ivory/75 p-1.5 transition-[border-color,box-shadow] duration-200 focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-100">
           <label htmlFor={inputId} className="sr-only">Your question</label>
           <textarea
             className="field-sizing-content min-h-11 max-h-28 min-w-0 flex-1 resize-none rounded-lg bg-transparent px-2 py-2.5 text-base text-ink outline-none placeholder:text-muted/90"

@@ -12,7 +12,7 @@ import type { Account } from '@/types/auth'
 import { btnNav, pageContainer } from '@/utils/ui'
 
 const navLinkClass =
-  'inline-flex min-h-11 items-center border-b-2 border-transparent hover:border-brand-600 hover:text-ink aria-[current=page]:border-brand-600 aria-[current=page]:text-ink'
+  'inline-flex min-h-11 items-center border-b-2 border-transparent transition-[border-color,color] duration-200 ease-out hover:border-brand-600 hover:text-ink aria-[current=page]:border-brand-600 aria-[current=page]:text-ink'
 const actionBtnClass =
   `${btnNav} min-[801px]:max-[1020px]:gap-[0.4rem] min-[801px]:max-[1020px]:px-[0.65rem] min-[801px]:max-[1020px]:text-[0.81rem] aria-[current=page]:border-brand-600 aria-[current=page]:bg-brand-50`
 
@@ -34,7 +34,7 @@ function SiteHeader({ locationFor, account }: {
         <Link to={locationFor('/')} aria-label="TripPilot home" onClick={() => setExpanded(false)}><BrandLogo /></Link>
         <button
           ref={menuButton}
-          className="btn btn-ghost btn-square grid h-11 min-h-0 w-11 place-items-center rounded-lg border border-rule p-0 text-brand-700 min-[801px]:hidden"
+          className="btn btn-ghost btn-square grid h-11 min-h-0 w-11 place-items-center rounded-lg border border-rule p-0 text-brand-700 transition-[background-color,border-color,transform] duration-200 hover:border-brand-500 hover:bg-brand-50 active:scale-95 min-[801px]:hidden"
           type="button"
           aria-label={expanded ? 'Close navigation' : 'Open navigation'}
           aria-controls="site-navigation"
@@ -47,7 +47,7 @@ function SiteHeader({ locationFor, account }: {
           id="site-navigation"
           aria-label="Main navigation"
           className={`${expanded
-            ? 'absolute inset-x-0 top-full grid justify-items-start gap-[0.35rem] border-b border-rule bg-paper px-gutter pt-3 pb-[1.1rem] min-[801px]:static min-[801px]:flex min-[801px]:border-0 min-[801px]:p-0'
+            ? 'motion-safe:animate-slide-down absolute inset-x-0 top-full grid justify-items-start gap-[0.35rem] border-b border-rule bg-paper px-gutter pt-3 pb-[1.1rem] min-[801px]:static min-[801px]:flex min-[801px]:animate-none min-[801px]:border-0 min-[801px]:p-0'
             : 'hidden min-[801px]:flex'} min-[801px]:flex-1 min-[801px]:items-center text-[0.96rem] font-semibold text-muted min-[801px]:max-[1020px]:text-[0.88rem]`}
         >
           <div className="grid justify-items-start gap-[0.35rem] min-[801px]:mx-auto min-[801px]:flex min-[801px]:items-center min-[801px]:gap-[clamp(1.3rem,3vw,2.5rem)] min-[801px]:max-[1020px]:gap-[0.8rem]">
@@ -104,10 +104,12 @@ export function MainLayout() {
   return (
     <BuddyConversationProvider state={region.state} regionName={region.regionName} destination={destination}>
       <div className="flex min-h-dvh flex-col">
-        <a className="fixed top-4 left-4 z-5 -translate-y-[180%] rounded-lg bg-paper px-4 py-[0.65rem] text-brand-900 focus:translate-y-0" href="#main-content">Skip to main content</a>
+        <a className="fixed top-4 left-4 z-5 -translate-y-[180%] rounded-lg bg-paper px-4 py-[0.65rem] text-brand-900 transition-transform duration-200 focus:translate-y-0" href="#main-content">Skip to main content</a>
         <SiteHeader locationFor={locationFor} account={account} />
         <main id="main-content" tabIndex={-1} ref={main} className="flex-1 focus:outline-none">
-          <Outlet context={account} />
+          <div key={pathname} className="motion-safe:animate-fade-in">
+            <Outlet context={account} />
+          </div>
         </main>
         <footer className="site-footer border-t border-rule bg-sand text-muted">
           <div className={`${pageContainer} grid grid-cols-1 justify-between gap-[1.2rem] pt-[2.15rem] pb-6 min-[711px]:grid-cols-[1fr_auto]`}>

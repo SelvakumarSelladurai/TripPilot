@@ -23,7 +23,7 @@ export function SavedDestinationsPage() {
   return (
     <>
       <header className={catalogHeader}>
-        <div className={pageContainer}>
+        <div className={`${pageContainer} motion-safe:animate-fade-up`}>
           <h1 ref={heading} tabIndex={-1}>Saved destinations</h1>
           {currentData && !isError && (
             <p className="mt-3 text-[1.08rem] text-muted" role="status">
@@ -43,8 +43,8 @@ export function SavedDestinationsPage() {
           </div>
         ) : !currentData ? <DestinationSkeleton /> : currentData.length ? (
           <ul className={cardGrid}>
-            {currentData.map((destination) => (
-              <DestinationCard key={destination.slug} destination={destination}
+            {currentData.map((destination, index) => (
+              <DestinationCard key={destination.slug} destination={destination} index={index}
                 regionName={regions?.find(({ slug }) => slug === destination.state)?.name}
                 onRemoved={() => heading.current?.focus()} />
             ))}

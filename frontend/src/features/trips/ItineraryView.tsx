@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 
 import { BrandLogo } from '@/components/BrandLogo'
 import type { TripItinerary } from '@/types/trips'
-import { btnNav, pageContainer, textLink } from '@/utils/ui'
+import { btnNav, cardHover, pageContainer, textLink } from '@/utils/ui'
 
 export function ItineraryView({ trip, backTo }: { trip: TripItinerary; backTo?: string }) {
   return (
@@ -21,7 +21,7 @@ export function ItineraryView({ trip, backTo }: { trip: TripItinerary; backTo?: 
           </button>
         </div>
       </header>
-      <div className="pt-[clamp(1.7rem,5vw,3rem)] pb-[1.55rem] print:py-[0.9rem]">
+      <div className="pt-[clamp(1.7rem,5vw,3rem)] pb-[1.55rem] motion-safe:animate-fade-up print:animate-none print:py-[0.9rem]">
         <h1 className="wrap-anywhere print:text-[2rem]">{trip.title}</h1>
         <p className="mt-2 text-muted print:text-[#202020]">
           {trip.day_count} {trip.day_count === 1 ? 'day' : 'days'} · {trip.stop_count} {trip.stop_count === 1 ? 'stop' : 'stops'}
@@ -30,7 +30,8 @@ export function ItineraryView({ trip, backTo }: { trip: TripItinerary; backTo?: 
       <div className="grid gap-3 print:block">
         {trip.days.map((stops, index) => (
           <section
-            className="card block rounded-panel border border-rule bg-paper p-[clamp(0.9rem,3vw,1.35rem)] print:mb-[0.65rem] print:rounded-none print:border-0 print:border-b print:border-[#aaa] print:bg-transparent print:px-0 print:pt-[0.3rem] print:pb-2"
+            style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}
+            className={`card block rounded-panel border border-rule bg-paper p-[clamp(0.9rem,3vw,1.35rem)] ${cardHover} motion-safe:animate-card-enter print:mb-[0.65rem] print:animate-none print:transform-none print:rounded-none print:border-0 print:border-b print:border-[#aaa] print:bg-transparent print:px-0 print:pt-[0.3rem] print:pb-2 print:shadow-none`}
             aria-labelledby={`itinerary-day-${index}`}
             key={index}
           >

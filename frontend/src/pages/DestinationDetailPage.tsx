@@ -12,7 +12,7 @@ import { SaveDestinationButton } from '@/features/savedDestinations/SaveDestinat
 import { AddToTripLink } from '@/features/trips/AddToTripLink'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { NotFoundPage } from '@/pages/NotFoundPage'
-import { pageContainer, placeLabel, sectionSpace, textLink } from '@/utils/ui'
+import { cardHover, pageContainer, placeLabel, sectionSpace, textLink } from '@/utils/ui'
 
 const sections = [
   { key: 'top_attractions', title: 'Top attractions', icon: Compass },
@@ -25,7 +25,7 @@ const sections = [
 ] as const
 
 const anchorPillClass =
-  'inline-flex min-h-[2.4rem] items-center rounded-full border border-rule px-[0.95rem] py-[0.45rem] text-[0.83rem] font-bold text-brand-700 hover:border-brand-600'
+  'inline-flex min-h-[2.4rem] items-center rounded-full border border-rule px-[0.95rem] py-[0.45rem] text-[0.83rem] font-bold text-brand-700 transition-[background-color,border-color,transform] duration-200 hover:border-brand-600 hover:bg-brand-50 motion-safe:active:scale-[0.97]'
 
 export function DestinationDetailPage() {
   const { slug = '' } = useParams()
@@ -57,20 +57,22 @@ export function DestinationDetailPage() {
   return (
     <>
       <div className={`${pageContainer} pt-[1.45rem]`}>
-        <Link to={destinationSearchUrl('', undefined, destination.state)} className={textLink}>
-          <ArrowLeft size={18} aria-hidden="true" /> All destinations
+        <Link to={destinationSearchUrl('', undefined, destination.state)} className={`group ${textLink}`}>
+          <ArrowLeft className="transition-transform duration-200 group-hover:-translate-x-0.5" size={18} aria-hidden="true" /> All destinations
         </Link>
-        <p className={`${placeLabel} mt-[1.45rem]`}><MapPin size={16} aria-hidden="true" /> {destination.district}</p>
-        <h1 className="mt-[0.45rem] wrap-anywhere">{destination.name_en}</h1>
-        {destination.name_ta && <p className="font-tamil mt-[0.42rem] text-[clamp(1.05rem,2vw,1.5rem)] text-muted" lang="ta">{destination.name_ta}</p>}
-        <div className="mt-[0.85rem] flex w-fit flex-wrap items-start gap-[0.55rem]">
-          <SaveDestinationButton key={destination.slug} destination={destination} className="m-0" />
-          <AddToTripLink slug={destination.slug} name={destination.name_en} state={destination.state} />
+        <div className="motion-safe:animate-fade-up">
+          <p className={`${placeLabel} mt-[1.45rem]`}><MapPin size={16} aria-hidden="true" /> {destination.district}</p>
+          <h1 className="mt-[0.45rem] wrap-anywhere">{destination.name_en}</h1>
+          {destination.name_ta && <p className="font-tamil mt-[0.42rem] text-[clamp(1.05rem,2vw,1.5rem)] text-muted" lang="ta">{destination.name_ta}</p>}
+          <div className="mt-[0.85rem] flex w-fit flex-wrap items-start gap-[0.55rem]">
+            <SaveDestinationButton key={destination.slug} destination={destination} className="m-0" />
+            <AddToTripLink slug={destination.slug} name={destination.name_en} state={destination.state} />
+          </div>
         </div>
         {photo && (
-          <figure className="mt-[1.45rem]">
+          <figure className="mt-[1.45rem] motion-safe:animate-fade-in">
             <div className="h-[clamp(15rem,43vw,31rem)] overflow-hidden rounded-panel bg-brand-100">
-              <DestinationPhoto slug={slug} variant="detail" />
+              <DestinationPhoto slug={slug} variant="detail" imgClassName="transition-transform duration-700 ease-out hover:scale-[1.02]" />
             </div>
             <figcaption className="flex justify-end text-[0.82rem]">
               <Link to={`/about#photo-${slug}`} className={textLink}>Photo credit</Link>
@@ -88,16 +90,23 @@ export function DestinationDetailPage() {
           </nav>
         </div>
         <div className="grid min-w-0 grid-cols-1 gap-4 min-[601px]:grid-cols-2 min-[921px]:col-start-1 min-[921px]:row-start-2">
-          {availableSections.map(({ key, title, icon: Icon }) => (
+          {availableSections.map(({ key, title, icon: Icon }, index) => (
             <section
               key={key}
               id={key}
               tabIndex={-1}
+              style={{ animationDelay: `${Math.min(index, 6) * 55}ms` }}
               aria-labelledby={`heading-${key}`}
-              className="card block scroll-mt-4 rounded-panel border border-rule bg-paper p-[clamp(1.25rem,2.4vw,1.8rem)]"
+              className={`group card relative block scroll-mt-4 overflow-hidden rounded-panel border border-rule bg-paper p-[clamp(1.25rem,2.4vw,1.8rem)] ${cardHover} motion-safe:animate-card-enter`}
             >
-              <Icon className="text-brand-600" size={23} aria-hidden="true" />
-              <h2 className="mt-[0.8rem] mb-[0.7rem] text-[clamp(1.5rem,2.2vw,2rem)]" id={`heading-${key}`}>{title}</h2>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-[3px] origin-left scale-x-0 bg-linear-to-r from-brand-700 to-saffron-400 transition-transform duration-300 ease-out group-hover:scale-x-100"
+              />
+              <span className="inline-grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-600 transition-[background-color,color,transform] duration-300 ease-out group-hover:scale-110 group-hover:-rotate-6 group-hover:bg-brand-700 group-hover:text-paper">
+                <Icon size={21} aria-hidden="true" />
+              </span>
+              <h2 className="mt-[0.8rem] mb-[0.7rem] text-[clamp(1.5rem,2.2vw,2rem)] transition-colors duration-200 group-hover:text-brand-700" id={`heading-${key}`}>{title}</h2>
               <ul className="list-disc space-y-[0.42rem] pl-[1.15rem] text-muted">
                 {destination.highlights[key].map((item) => <li key={item}>{item}</li>)}
               </ul>
@@ -109,14 +118,14 @@ export function DestinationDetailPage() {
           <DestinationMap destination={destination} />
           {hasVisitPanel && (
             <section
-              className="card block scroll-mt-4 rounded-panel border border-rule bg-brand-50 p-[clamp(1.25rem,2.4vw,1.8rem)]"
+              className={`group card block scroll-mt-4 rounded-panel border border-rule bg-brand-50 p-[clamp(1.25rem,2.4vw,1.8rem)] ${cardHover} motion-safe:animate-card-enter [animation-delay:80ms]`}
               id="best-time"
               tabIndex={-1}
               aria-labelledby="visit-panel-title"
             >
               {destination.best_time_to_visit && (
                 <>
-                  <CalendarDays className="text-brand-600" size={26} aria-hidden="true" />
+                  <CalendarDays className="text-brand-600 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6" size={26} aria-hidden="true" />
                   <h2 className="mt-[0.8rem] mb-[0.7rem] text-[clamp(1.5rem,2.2vw,2rem)]" id="visit-panel-title">Best time to visit</h2>
                   <p>{destination.best_time_to_visit}</p>
                 </>
@@ -135,7 +144,7 @@ export function DestinationDetailPage() {
                         <li
                           key={alias}
                           lang={tamil ? 'ta' : undefined}
-                          className={`badge h-auto rounded-[0.3rem] border border-rule bg-paper px-[0.55rem] py-[0.3rem] text-[0.85rem] font-normal text-ink ${tamil ? 'font-tamil' : ''}`}
+                          className={`badge h-auto rounded-[0.3rem] border border-rule bg-paper px-[0.55rem] py-[0.3rem] text-[0.85rem] font-normal text-ink transition-[transform,border-color,background-color] duration-200 hover:border-brand-500 hover:bg-white motion-safe:hover:-translate-y-0.5 ${tamil ? 'font-tamil' : ''}`}
                         >
                           {alias}
                         </li>

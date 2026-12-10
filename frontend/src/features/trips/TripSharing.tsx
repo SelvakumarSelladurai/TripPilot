@@ -77,7 +77,7 @@ export function TripSharing({ id, username }: { id: string; username: string }) 
             <button className={textLink} type="button" disabled={pending} onClick={() => changeSharing(false)}>
               Turn off sharing
             </button>
-            {copyStatus && <p role="status">{copyStatus}</p>}
+            {copyStatus && <p className="motion-safe:animate-scale-in" role="status">{copyStatus}</p>}
           </>
         ) : (
           <>
@@ -88,7 +88,7 @@ export function TripSharing({ id, username }: { id: string; username: string }) 
           </>
         )}
       {sharing.isError && (
-        <div role="alert">
+        <div className="motion-safe:animate-scale-in" role="alert">
           <p>Couldn’t update trip sharing.</p>
           {signedOut && <Link className={textLink} to={signInFor('/trips/' + id)}>Sign in again</Link>}
         </div>

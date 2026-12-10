@@ -25,7 +25,7 @@ export function DestinationSearch({ query = '', collection, state, hero }: Desti
 
   return (
     <form
-      className={`flex min-h-15 w-full max-w-[37rem] items-center gap-[0.65rem] rounded-[0.65rem] border border-rule bg-paper p-[0.4rem] pl-4 text-brand-700 max-[600px]:gap-2 max-[600px]:pl-[0.68rem] ${hero ? 'mt-[1.9rem] shadow-[0_0.55rem_2rem_rgb(9_26_18/23%)]' : 'mt-6'}`}
+      className={`flex min-h-15 w-full max-w-[37rem] items-center gap-[0.65rem] rounded-[0.65rem] border border-rule bg-paper p-[0.4rem] pl-4 text-brand-700 transition-[border-color,box-shadow] duration-200 focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-100 max-[600px]:gap-2 max-[600px]:pl-[0.68rem] ${hero ? 'mt-[1.9rem] shadow-[0_0.55rem_2rem_rgb(9_26_18/23%)]' : 'mt-6'}`}
       role="search"
       onSubmit={search}
     >

@@ -11,7 +11,7 @@ import { usePageTitle } from '@/hooks/usePageTitle'
 import { cardGrid, catalogHeader, catalogResults, pageContainer, sectionHeading, textLink } from '@/utils/ui'
 
 const filterPillClass =
-  'inline-flex min-h-11 items-center rounded-full border border-rule px-[0.95rem] py-[0.45rem] text-[0.91rem] font-bold text-brand-700 hover:border-brand-600 aria-[current=true]:border-brand-700 aria-[current=true]:bg-brand-700 aria-[current=true]:text-paper'
+  'inline-flex min-h-11 items-center rounded-full border border-rule px-[0.95rem] py-[0.45rem] text-[0.91rem] font-bold text-brand-700 transition-[background-color,border-color,color,transform] duration-200 ease-out hover:border-brand-600 hover:bg-brand-50 motion-safe:active:scale-[0.97] aria-[current=true]:border-brand-700 aria-[current=true]:bg-brand-700 aria-[current=true]:text-paper'
 
 export function DestinationsPage() {
   usePageTitle('Destinations')
@@ -30,7 +30,7 @@ export function DestinationsPage() {
   return (
     <>
       <header className={catalogHeader}>
-        <div className={pageContainer}>
+        <div className={`${pageContainer} motion-safe:animate-fade-up`}>
           <h1>Explore destinations</h1>
           <p className="mt-3 text-[1.08rem] text-muted">Browse a region’s guides or search for a destination by name or alias.</p>
           <DestinationSearch key={`${state}:${query}`} query={query} collection={collection?.id} state={state} />
@@ -60,7 +60,7 @@ export function DestinationsPage() {
           <DestinationFailure retry={refetch} resetUrl={resetUrl}
             invalidSearch={error && 'status' in error && error.status === 422} />
         ) : destinations?.length ? (
-          <ul className={cardGrid}>{destinations.map((destination) => <DestinationCard key={destination.slug} destination={destination} />)}</ul>
+          <ul className={cardGrid}>{destinations.map((destination, index) => <DestinationCard key={destination.slug} destination={destination} index={index} />)}</ul>
         ) : <DestinationEmpty query={query} resetUrl={resetUrl} />}
       </section>
     </>

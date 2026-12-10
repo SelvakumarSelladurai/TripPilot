@@ -12,6 +12,7 @@ import { usePageTitle } from '@/hooks/usePageTitle'
 import type { Account } from '@/types/auth'
 import {
   btnForest,
+  cardHover,
   catalogHeader,
   catalogResults,
   pageContainer,
@@ -55,7 +56,7 @@ export function TripsPage() {
   return (
     <>
       <header className={catalogHeader}>
-        <div className={pageContainer}>
+        <div className={`${pageContainer} motion-safe:animate-fade-up`}>
           <h1>Your trips</h1>
           <p className="mt-2 text-muted">Organize destinations into day-by-day itineraries.</p>
           <Link className={`${textLink} mt-3`} to={withDestinationState(tripDraftPath, state)}>
@@ -82,26 +83,28 @@ export function TripsPage() {
               </p>
             ) : trips.length ? (
               <ul className="mt-4 grid gap-[0.8rem]">
-                {trips.map((trip) => (
-                  <li key={trip.id}>
+                {trips.map((trip, index) => (
+                  <li key={trip.id} style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }} className="motion-safe:animate-card-enter">
                     <Link
-                      className="card grid min-h-[5.2rem] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-[0.85rem] rounded-panel border border-rule bg-paper px-4 py-[0.95rem] text-brand-900 transition-colors hover:border-brand-600 hover:bg-brand-50"
+                      className={`group card grid min-h-[5.2rem] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-[0.85rem] rounded-panel border border-rule bg-paper px-4 py-[0.95rem] text-brand-900 ${cardHover} hover:bg-brand-50/70`}
                       to={tripUrl(trip.id)}
                     >
-                      <CalendarDays size={24} aria-hidden="true" />
+                      <span className="grid size-11 place-items-center rounded-xl bg-brand-50 text-brand-700 transition-[background-color,color,transform] duration-250 group-hover:scale-105 group-hover:bg-brand-700 group-hover:text-paper">
+                        <CalendarDays size={22} aria-hidden="true" />
+                      </span>
                       <span>
-                        <strong className="block text-[1.1rem] wrap-anywhere">{trip.title}</strong>
+                        <strong className="block text-[1.1rem] transition-colors duration-200 wrap-anywhere group-hover:text-brand-700">{trip.title}</strong>
                         <small className="text-muted">
                           {trip.day_count} {trip.day_count === 1 ? 'day' : 'days'} · {trip.stop_count} {trip.stop_count === 1 ? 'stop' : 'stops'}
                         </small>
                       </span>
-                      <ArrowRight size={19} aria-hidden="true" />
+                      <ArrowRight className="transition-transform duration-200 group-hover:translate-x-1" size={19} aria-hidden="true" />
                     </Link>
                   </li>
                 ))}
               </ul>
             ) : (
-              <div className="mt-4 flex items-center gap-[0.6rem] rounded-panel border border-rule bg-sand p-[1.2rem] text-muted [&>svg]:shrink-0 [&>svg]:text-brand-700">
+              <div className="mt-4 flex items-center gap-[0.6rem] rounded-panel border border-rule bg-sand p-[1.2rem] text-muted motion-safe:animate-scale-in [&>svg]:shrink-0 [&>svg]:text-brand-700">
                 <Map size={24} aria-hidden="true" />
                 <p>No trips yet. Create one to start planning.</p>
               </div>

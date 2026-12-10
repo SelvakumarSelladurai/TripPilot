@@ -120,8 +120,10 @@ export function TripEditor({ trip, username, state, refreshing }: {
   return (
     <>
       <header className={catalogHeader}>
-        <div className={pageContainer}>
-          <Link to={tripsUrl} className={textLink}><ArrowLeft size={17} aria-hidden="true" /> All trips</Link>
+        <div className={`${pageContainer} motion-safe:animate-fade-up`}>
+          <Link to={tripsUrl} className={`group ${textLink}`}>
+            <ArrowLeft className="transition-transform duration-200 group-hover:-translate-x-0.5" size={17} aria-hidden="true" /> All trips
+          </Link>
           <h1 className="wrap-anywhere">{trip.title}</h1>
           <p className="mt-2 text-muted">{trip.day_count} {trip.day_count === 1 ? 'day' : 'days'} · {trip.stop_count} {trip.stop_count === 1 ? 'stop' : 'stops'}</p>
           <div className="mt-[0.7rem] flex flex-wrap items-center gap-x-4 gap-y-[0.4rem]">
@@ -173,9 +175,13 @@ export function TripEditor({ trip, username, state, refreshing }: {
               {stops.length ? (
                 <ol className="grid gap-[0.8rem]">
                   {stops.map(({ slug, name_en, state: stopState }, index) => (
-                    <li className="card flex-row items-start gap-3 rounded-panel border border-rule bg-paper p-3" key={slug}>
+                    <li
+                      style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
+                      className="group card flex-row items-start gap-3 rounded-panel border border-rule bg-paper p-3 transition-[transform,border-color,box-shadow] duration-250 ease-out hover:border-brand-600 hover:shadow-[0_0.75rem_1.7rem_-0.4rem_rgb(25_47_36/12%)] motion-safe:animate-card-enter motion-safe:hover:-translate-y-0.5"
+                      key={slug}
+                    >
                       <span
-                        className="grid size-[2.1rem] shrink-0 place-items-center rounded-full bg-brand-50 text-[0.9rem] font-bold text-brand-700"
+                        className="grid size-[2.1rem] shrink-0 place-items-center rounded-full bg-brand-50 text-[0.9rem] font-bold text-brand-700 transition-[background-color,color,transform] duration-200 group-hover:scale-105 group-hover:bg-brand-700 group-hover:text-paper"
                         aria-hidden="true"
                       >
                         {index + 1}

@@ -63,7 +63,7 @@ export function TripRouteMap({ days, activeDay }: { days: TripStop[][]; activeDa
   }, [stops])
 
   return (
-    <section className="mt-6 min-w-0 overflow-hidden rounded-panel border border-rule bg-paper" aria-labelledby="trip-route-title">
+    <section className="mt-6 min-w-0 overflow-hidden rounded-panel border border-rule bg-paper motion-safe:animate-fade-up" aria-labelledby="trip-route-title">
       <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
         <h2 id="trip-route-title" className="flex items-center gap-2 text-[1.5rem]">
           <Route size={21} className="shrink-0 text-brand-700" aria-hidden="true" /> Trip route
