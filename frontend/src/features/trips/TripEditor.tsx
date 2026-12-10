@@ -19,6 +19,7 @@ import {
 } from '@/utils/ui'
 
 import { TripDestinationPicker } from './TripDestinationPicker'
+import { TripRouteMap } from './TripRouteMap'
 import { TripSharing } from './TripSharing'
 import { useDeleteTripMutation, useUpdateTripMutation } from './tripsApi'
 
@@ -142,105 +143,108 @@ export function TripEditor({ trip, username, state, refreshing }: {
           </div>
         )}
         <div className="grid grid-cols-1 items-start gap-[clamp(1.2rem,4vw,3.25rem)] min-[721px]:grid-cols-[minmax(0,1fr)_minmax(16rem,0.49fr)]">
-          <section aria-labelledby="trip-day-title">
-            <div className="mb-[1.15rem] flex flex-wrap gap-2" role="group" aria-label="Itinerary days">
-              {trip.days.map((_, index) => (
-                <button
-                  className={`${btnNav} aria-pressed:border-brand-700 aria-pressed:bg-brand-700 aria-pressed:text-paper aria-pressed:hover:border-brand-700 aria-pressed:hover:bg-brand-700 aria-pressed:hover:text-paper`}
-                  type="button"
-                  key={index}
-                  aria-pressed={index === activeDay}
-                  onClick={() => setDay(index)}
-                >
-                  Day {index + 1}
-                </button>
-              ))}
-              <button
-                className={btnNav}
-                type="button"
-                disabled={pending || trip.days.length >= 30}
-                onClick={() => void addDay()}
-              >
-                <Plus size={16} aria-hidden="true" /> Add day
-              </button>
-            </div>
-            <div className={sectionHeading}>
-              <h2 id="trip-day-title" ref={dayHeading} tabIndex={-1}>Day {activeDay + 1}</h2>
-              {pending && <span role="status">Updating trip…</span>}
-            </div>
-            {stops.length ? (
-              <ol className="grid gap-[0.8rem]">
-                {stops.map(({ slug, name_en, state: stopState }, index) => (
-                  <li className="card flex-row items-start gap-3 rounded-panel border border-rule bg-paper p-3" key={slug}>
-                    <span
-                      className="grid size-[2.1rem] shrink-0 place-items-center rounded-full bg-brand-50 text-[0.9rem] font-bold text-brand-700"
-                      aria-hidden="true"
-                    >
-                      {index + 1}
-                    </span>
-                    <div className="min-w-0">
-                      <Link className={`${textLink} wrap-anywhere`} to={withDestinationState('/destinations/' + slug, stopState)}>
-                        {name_en}
-                      </Link>
-                      <div className="mt-[0.3rem] flex flex-wrap gap-[0.45rem]">
-                        <button
-                          className={`${btnNav} w-11 justify-center px-0`}
-                          type="button"
-                          aria-label={`Move ${name_en} up`}
-                          disabled={pending || index === 0}
-                          onClick={() => void reorderStop(index, -1)}
-                        >
-                          <ArrowUp size={16} aria-hidden="true" />
-                        </button>
-                        <button
-                          className={`${btnNav} w-11 justify-center px-0`}
-                          type="button"
-                          aria-label={`Move ${name_en} down`}
-                          disabled={pending || index === stops.length - 1}
-                          onClick={() => void reorderStop(index, 1)}
-                        >
-                          <ArrowDown size={16} aria-hidden="true" />
-                        </button>
-                        {trip.days.length > 1 && (
-                          <select
-                            className={`${tripSelect} w-auto`}
-                            aria-label={`Move ${name_en} to another day`}
-                            value={activeDay}
-                            disabled={pending}
-                            onChange={(event) => void moveStop(index, Number(event.currentTarget.value))}
-                          >
-                            <option value={activeDay}>Move to day</option>
-                            {trip.days.map((other, otherIndex) => otherIndex !== activeDay && (
-                              <option
-                                key={otherIndex}
-                                value={otherIndex}
-                                disabled={other.length >= 30 || other.some((stop) => stop.slug === slug)}
-                              >
-                                Day {otherIndex + 1}
-                              </option>
-                            ))}
-                          </select>
-                        )}
-                        <button
-                          className={`${btnNav} w-11 justify-center px-0`}
-                          type="button"
-                          aria-label={`Remove ${name_en} from Day ${activeDay + 1}`}
-                          disabled={pending}
-                          onClick={() => void removeStop(index)}
-                        >
-                          <Trash2 size={16} aria-hidden="true" />
-                        </button>
-                      </div>
-                    </div>
-                  </li>
+          <div className="min-w-0">
+            <section aria-labelledby="trip-day-title">
+              <div className="mb-[1.15rem] flex flex-wrap gap-2" role="group" aria-label="Itinerary days">
+                {trip.days.map((_, index) => (
+                  <button
+                    className={`${btnNav} aria-pressed:border-brand-700 aria-pressed:bg-brand-700 aria-pressed:text-paper aria-pressed:hover:border-brand-700 aria-pressed:hover:bg-brand-700 aria-pressed:hover:text-paper`}
+                    type="button"
+                    key={index}
+                    aria-pressed={index === activeDay}
+                    onClick={() => setDay(index)}
+                  >
+                    Day {index + 1}
+                  </button>
                 ))}
-              </ol>
-            ) : (
-              <div className="mt-4 flex items-center gap-[0.6rem] rounded-panel border border-rule bg-sand p-[1.2rem] text-muted [&>svg]:shrink-0 [&>svg]:text-brand-700">
-                <MapPin size={22} aria-hidden="true" /><p>No stops planned for this day.</p>
+                <button
+                  className={btnNav}
+                  type="button"
+                  disabled={pending || trip.days.length >= 30}
+                  onClick={() => void addDay()}
+                >
+                  <Plus size={16} aria-hidden="true" /> Add day
+                </button>
               </div>
-            )}
-          </section>
+              <div className={sectionHeading}>
+                <h2 id="trip-day-title" ref={dayHeading} tabIndex={-1}>Day {activeDay + 1}</h2>
+                {pending && <span role="status">Updating trip…</span>}
+              </div>
+              {stops.length ? (
+                <ol className="grid gap-[0.8rem]">
+                  {stops.map(({ slug, name_en, state: stopState }, index) => (
+                    <li className="card flex-row items-start gap-3 rounded-panel border border-rule bg-paper p-3" key={slug}>
+                      <span
+                        className="grid size-[2.1rem] shrink-0 place-items-center rounded-full bg-brand-50 text-[0.9rem] font-bold text-brand-700"
+                        aria-hidden="true"
+                      >
+                        {index + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <Link className={`${textLink} wrap-anywhere`} to={withDestinationState('/destinations/' + slug, stopState)}>
+                          {name_en}
+                        </Link>
+                        <div className="mt-[0.3rem] flex flex-wrap gap-[0.45rem]">
+                          <button
+                            className={`${btnNav} w-11 justify-center px-0`}
+                            type="button"
+                            aria-label={`Move ${name_en} up`}
+                            disabled={pending || index === 0}
+                            onClick={() => void reorderStop(index, -1)}
+                          >
+                            <ArrowUp size={16} aria-hidden="true" />
+                          </button>
+                          <button
+                            className={`${btnNav} w-11 justify-center px-0`}
+                            type="button"
+                            aria-label={`Move ${name_en} down`}
+                            disabled={pending || index === stops.length - 1}
+                            onClick={() => void reorderStop(index, 1)}
+                          >
+                            <ArrowDown size={16} aria-hidden="true" />
+                          </button>
+                          {trip.days.length > 1 && (
+                            <select
+                              className={`${tripSelect} w-auto`}
+                              aria-label={`Move ${name_en} to another day`}
+                              value={activeDay}
+                              disabled={pending}
+                              onChange={(event) => void moveStop(index, Number(event.currentTarget.value))}
+                            >
+                              <option value={activeDay}>Move to day</option>
+                              {trip.days.map((other, otherIndex) => otherIndex !== activeDay && (
+                                <option
+                                  key={otherIndex}
+                                  value={otherIndex}
+                                  disabled={other.length >= 30 || other.some((stop) => stop.slug === slug)}
+                                >
+                                  Day {otherIndex + 1}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                          <button
+                            className={`${btnNav} w-11 justify-center px-0`}
+                            type="button"
+                            aria-label={`Remove ${name_en} from Day ${activeDay + 1}`}
+                            disabled={pending}
+                            onClick={() => void removeStop(index)}
+                          >
+                            <Trash2 size={16} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <div className="mt-4 flex items-center gap-[0.6rem] rounded-panel border border-rule bg-sand p-[1.2rem] text-muted [&>svg]:shrink-0 [&>svg]:text-brand-700">
+                  <MapPin size={22} aria-hidden="true" /><p>No stops planned for this day.</p>
+                </div>
+              )}
+            </section>
+            <TripRouteMap days={trip.days} activeDay={activeDay} />
+          </div>
           <aside className="grid gap-[0.8rem]">
             <TripDestinationPicker
               username={username}

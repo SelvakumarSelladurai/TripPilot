@@ -172,6 +172,11 @@ Open **Trips** to create a private itinerary. Pick a day and add a saved destina
 and add days as the plan grows. Trip plans are stored in PostgreSQL and use canonical catalog
 destinations across all regions.
 
+The **Trip route** map follows the order of your itinerary, including connections between days.
+Switch to the selected day for a closer look. Place markers use the guide coordinates and dashed
+lines show the order of stops. Select **Directions** beside a stop to open the driving route
+from the preceding stop in Google Maps. Map tiles come from OpenStreetMap.
+
 | Endpoint | Behavior |
 | --- | --- |
 | `GET /api/trips` | List the signed-in account’s trips |
