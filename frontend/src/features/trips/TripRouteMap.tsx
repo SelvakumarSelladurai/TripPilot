@@ -5,6 +5,7 @@ import 'leaflet/dist/leaflet.css'
 
 import { destinationLocations } from '@/features/destinations/destinationLocations'
 import type { TripStop } from '@/types/trips'
+import { formatDayDate } from '@/utils/tripDates'
 import { btnNav, textLink } from '@/utils/ui'
 
 function directions(from: TripStop, to: TripStop) {
@@ -13,7 +14,11 @@ function directions(from: TripStop, to: TripStop) {
   return 'https://www.google.com/maps/dir/?' + params
 }
 
-export function TripRouteMap({ days, activeDay }: { days: TripStop[][]; activeDay: number }) {
+export function TripRouteMap({ days, activeDay, startDate }: {
+  days: TripStop[][]
+  activeDay: number
+  startDate?: string | null
+}) {
   const [dayOnly, setDayOnly] = useState(false)
   const container = useRef<HTMLDivElement>(null)
   const scopedDay = dayOnly ? activeDay : null
@@ -87,11 +92,12 @@ export function TripRouteMap({ days, activeDay }: { days: TripStop[][]; activeDa
         <ol className="max-h-56 divide-y divide-rule overflow-y-auto px-4 sm:px-5" aria-label="Route stops in order">
           {stops.map((stop, index) => {
             const previous = stops[index - 1]
+            const dayDate = formatDayDate(startDate, stop.day - 1)
             return (
               <li className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2" key={`${stop.day}-${stop.slug}`}>
                 <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-bold text-brand-700">{stop.number}</span>
                 <span className="min-w-0 flex-1 text-sm font-semibold wrap-anywhere text-brand-900">
-                  {stop.name_en} <span className="font-normal text-muted">· Day {stop.day}{!stop.point && ' · No map pin'}</span>
+                  {stop.name_en} <span className="font-normal text-muted">· Day {stop.day}{dayDate ? ` (${dayDate})` : ''}{!stop.point && ' · No map pin'}</span>
                 </span>
                 {previous && (
                   <a className={`${textLink} text-sm`} href={directions(previous, stop)} target="_blank" rel="noopener noreferrer"

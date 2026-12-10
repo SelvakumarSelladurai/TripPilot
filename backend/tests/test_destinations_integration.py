@@ -117,6 +117,7 @@ def test_concurrent_and_repeated_startups_keep_exact_catalog(
             ("0005_trip_planner.sql",),
             ("0006_trip_sharing.sql",),
             ("0007_buddy_conversations.sql",),
+            ("0008_trip_details_checklists.sql",),
         ]
 
 
@@ -141,7 +142,7 @@ def test_applies_pending_migrations_once_and_rejects_edited_files(
     originals = list(migrate.MIGRATIONS_DIR.glob("*.sql"))
     for original in originals:
         (tmp_path / original.name).write_bytes(original.read_bytes())
-    new_migration = tmp_path / "0007_example.sql"
+    new_migration = tmp_path / f"{len(originals) + 1:04d}_example.sql"
     new_migration.write_text("CREATE TABLE example (id integer PRIMARY KEY);", encoding="utf-8")
     monkeypatch.setattr(migrate, "MIGRATIONS_DIR", tmp_path)
 

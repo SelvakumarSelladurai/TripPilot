@@ -152,3 +152,148 @@ def test_drafts_use_private_saved_places_and_save_only_after_review(
         assert trip["revision"] == 1
     finally:
         client.cookies.clear()
+
+
+def test_persists_trip_dates_stop_details_across_moves_and_checklists(
+    catalog_client: TestClient, catalog_settings: Settings
+) -> None:
+    sign_in(catalog_client, "detail_owner")
+    try:
+        created = catalog_client.post(
+            TRIPS,
+            json={
+                "title": "Nilgiris schedule",
+                "day_count": 2,
+                "start_date": "2026-12-20",
+                "days": [
+                    [{"slug": "ooty", "planned_time": "09:30", "note": " Botanical garden "}],
+                    [],
+                ],
+                "checklist": [{"label": "Book toy train tickets", "completed": False}],
+            },
+            headers=HEADERS,
+        )
+        assert created.status_code == 201
+        assert created.json()["start_date"] == "2026-12-20"
+        trip_id = created.json()["id"]
+        path = f"{TRIPS}/{trip_id}"
+
+        listed = catalog_client.get(TRIPS).json()
+        assert listed[0]["start_date"] == "2026-12-20"
+
+        loaded = catalog_client.get(path).json()
+        assert loaded["start_date"] == "2026-12-20"
+        assert loaded["days"][0][0]["planned_time"] == "09:30"
+        assert loaded["days"][0][0]["note"] == "Botanical garden"
+        assert loaded["checklist"] == [{"label": "Book toy train tickets", "completed": False}]
+
+        # Move stop to Day 2 while preserving planned_time & note, and update checklist
+        moved = catalog_client.put(
+            path,
+            json={
+                "title": "Nilgiris schedule",
+                "revision": loaded["revision"],
+                "start_date": "2026-12-21",
+                "days": [
+                    [],
+                    [{"slug": "ooty", "planned_time": "09:30", "note": "Botanical garden"}],
+                ],
+                "checklist": [
+                    {"label": "Book toy train tickets", "completed": True},
+                    {"label": "Pack woolens", "completed": False},
+                ],
+            },
+            headers=HEADERS,
+        )
+        assert moved.status_code == 204
+
+        refreshed = catalog_client.get(path).json()
+        assert refreshed["revision"] == 2
+        assert refreshed["start_date"] == "2026-12-21"
+        assert refreshed["days"] == [
+            [],
+            [
+                {
+                    "slug": "ooty",
+                    "name_en": "Ooty",
+                    "state": "tamil-nadu",
+                    "planned_time": "09:30",
+                    "note": "Botanical garden",
+                }
+            ],
+        ]
+        assert refreshed["checklist"] == [
+            {"label": "Book toy train tickets", "completed": True},
+            {"label": "Pack woolens", "completed": False},
+        ]
+
+        # Omitting start_date and checklist from an update preserves existing values
+        partial = catalog_client.put(
+            path,
+            json={"title": "Nilgiris revised", "revision": 2, "days": [[], ["ooty"]]},
+            headers=HEADERS,
+        )
+        assert partial.status_code == 204
+        after_partial = catalog_client.get(path).json()
+        assert after_partial["revision"] == 3
+        assert after_partial["start_date"] == "2026-12-21"
+        assert after_partial["checklist"] == refreshed["checklist"]
+
+        # Explicit null start_date / [] checklist clears values; stale revision returns 409
+        assert (
+            catalog_client.put(
+                path,
+                json={
+                    "title": "Stale",
+                    "revision": 2,
+                    "start_date": None,
+                    "days": [[], ["ooty"]],
+                    "checklist": [],
+                },
+                headers=HEADERS,
+            ).status_code
+            == 409
+        )
+        assert (
+            catalog_client.put(
+                path,
+                json={
+                    "title": "Nilgiris revised",
+                    "revision": 3,
+                    "start_date": None,
+                    "days": [[], [{"slug": "ooty", "planned_time": "  ", "note": ""}]],
+                    "checklist": [],
+                },
+                headers=HEADERS,
+            ).status_code
+            == 204
+        )
+        cleared = catalog_client.get(path).json()
+        assert cleared["start_date"] is None
+        assert cleared["checklist"] == []
+        assert cleared["days"][1][0]["planned_time"] is None
+        assert cleared["days"][1][0]["note"] is None
+
+        # Validation checks
+        for bad_payload in (
+            {"title": "Bad", "revision": 4, "days": [[]], "start_date": "1850-01-01"},
+            {"title": "Bad", "revision": 4, "days": [[]], "checklist": None},
+            {"title": "Bad", "revision": 4, "days": [[]], "checklist": [{"label": "   "}]},
+            {
+                "title": "Bad",
+                "revision": 4,
+                "days": [[{"slug": "ooty", "note": "x" * 501}]],
+            },
+            {
+                "title": "Bad",
+                "revision": 4,
+                "days": [[{"slug": "ooty", "planned_time": "x" * 41}]],
+            },
+        ):
+            assert catalog_client.put(path, json=bad_payload, headers=HEADERS).status_code == 422
+
+        with TestClient(create_app(catalog_settings)) as other:
+            sign_in(other, "detail_other")
+            assert other.get(path).status_code == 404
+    finally:
+        catalog_client.cookies.clear()
