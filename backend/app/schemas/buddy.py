@@ -5,6 +5,11 @@ from pydantic import BaseModel, Field, StringConstraints
 from app.schemas.destinations import SLUG_MAX_LENGTH, SLUG_PATTERN
 
 BUDDY_MESSAGE_LIMIT = 500
+BUDDY_CONTEXT_LIMIT = 5
+
+DestinationSlug = Annotated[
+    str, StringConstraints(pattern=SLUG_PATTERN, max_length=SLUG_MAX_LENGTH)
+]
 
 
 class BuddyRequest(BaseModel):
@@ -17,8 +22,9 @@ class BuddyRequest(BaseModel):
             pattern=r"^[^\x00]*$",
         ),
     ]
-    previous_destination_slug: str | None = Field(
-        default=None, pattern=SLUG_PATTERN, max_length=SLUG_MAX_LENGTH
+    previous_destination_slug: DestinationSlug | None = None
+    previous_destination_slugs: list[DestinationSlug] = Field(
+        default_factory=list, max_length=BUDDY_CONTEXT_LIMIT
     )
 
 
@@ -38,3 +44,4 @@ class BuddyResponse(BaseModel):
     guides: list[BuddyGuide]
     preserve_destination_context: bool = False
     offer_trip_draft: bool = False
+    suggested_topics: list[str] = Field(default_factory=list)

@@ -13,8 +13,13 @@ from tests.conftest import FakeDatabase
 
 @pytest.fixture
 def catalog(monkeypatch: pytest.MonkeyPatch):
-    destinations = [place for place in load_catalog() if place.state == "tamil-nadu"]
-    monkeypatch.setattr(buddy, "list_destinations", lambda db: destinations)
+    destinations = load_catalog()
+
+    def list_destinations(db, *, state):
+        assert state is None
+        return destinations
+
+    monkeypatch.setattr(buddy, "list_destinations", list_destinations)
     return {place.slug: place for place in destinations}
 
 
@@ -50,12 +55,10 @@ def test_small_talk_does_not_require_catalog_or_gemini(
     assert payload["preserve_destination_context"] is True
 
 
-@pytest.mark.parametrize(
-    "question", ["Where should I go in Tamil Nadu?", "Can you help me plan a trip?"]
-)
-def test_general_trip_planning_asks_about_interests(client: TestClient, catalog, question) -> None:
+@pytest.mark.parametrize("question", ["Where should I go?", "Can you help me plan a trip?"])
+def test_general_trip_planning_asks_for_region(client: TestClient, catalog, question) -> None:
     payload = client.post("/api/buddy/chat", json={"message": question}).json()
-    assert "How much time do you have" in payload["message"]
+    assert "Which state or union territory" in payload["message"]
     assert payload["guides"] == []
     assert "preserve_destination_context" not in payload
 
@@ -68,6 +71,7 @@ def test_general_trip_planning_asks_about_interests(client: TestClient, catalog,
         ("MADRAS", "chennai"),
         ("Cape\t  Comorin", "kanyakumari"),
         ("திருச்சிராப்பள்ளி", "tiruchirappalli"),
+        ("Mysuru", "mysuru"),
     ],
 )
 def test_uses_catalog_aliases_and_links(client: TestClient, catalog, name: str, slug: str) -> None:
@@ -102,7 +106,7 @@ def test_answers_multiple_topics_for_multiple_places(client: TestClient, catalog
     ("question", "matched"),
     [
         ("What about food?", True),
-        ("Food in Mysuru?", False),
+        ("Food in Imaginaryville?", False),
         ("Food in Ootychester?", False),
     ],
 )
@@ -126,6 +130,61 @@ def test_travel_question_with_greeting_still_retrieves_guide(client: TestClient,
     response = client.post("/api/buddy/chat", json={"message": "Hi! What should I do in Trichy?"})
     assert response.status_code == 200
     assert response.json()["guides"][0]["slug"] == "tiruchirappalli"
+
+
+@pytest.mark.parametrize("question", ["Where should I go in Kerala?", "Kerala"])
+def test_region_discovery_returns_only_guides_in_that_region(client: TestClient, catalog, question):
+    response = client.post("/api/buddy/chat", json={"message": question})
+    assert response.status_code == 200
+    payload = response.json()
+    assert "Kerala" in payload["message"]
+    assert {guide["slug"] for guide in payload["guides"]} == {"alappuzha", "kochi", "munnar"}
+
+
+def test_suggested_topics_work_after_a_comparison(client: TestClient, catalog, gemini) -> None:
+    requests = gemini(text=_answer(1, 2))
+    slugs = ["tiruchirappalli", "chennai"]
+    data = {"message": "What about local food?", "previous_destination_slugs": slugs + slugs[:1]}
+    response = client.post("/api/buddy/chat", json=data)
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["message"] == "A concise catalog answer."
+    assert [guide["slug"] for guide in payload["guides"]] == slugs
+    assert "Local food" not in payload["suggested_topics"]
+    assert "Best time to visit" in payload["suggested_topics"]
+    (sent,) = requests
+    body = json.loads(sent.content)
+    prompt = json.loads(body["contents"][0]["parts"][0]["text"])
+    assert [(source["slug"], source["title"]) for source in prompt["catalog"]] == [
+        (slug, "Local food") for slug in slugs
+    ]
+
+
+def test_only_suggests_available_topics_and_never_applies_context_to_another_place(
+    client: TestClient, catalog, gemini
+) -> None:
+    requests = gemini(text=_answer(1, 2))
+    response = client.post(
+        "/api/buddy/chat",
+        json={
+            "message": "Food in Mysuru?",
+            "previous_destination_slugs": ["chennai", "coimbatore"],
+        },
+    )
+    assert response.status_code == 200
+    assert not requests
+    payload = response.json()
+    assert "doesn’t have an answer" in payload["message"]
+    assert [guide["slug"] for guide in payload["guides"]] == ["mysuru"]
+    assert payload["suggested_topics"] == ["Top attractions"]
+
+
+@pytest.mark.parametrize("slugs", [["chennai"] * 6, ["invalid slug"]])
+def test_rejects_invalid_comparison_context(client: TestClient, slugs: list[str]) -> None:
+    response = client.post(
+        "/api/buddy/chat", json={"message": "Food?", "previous_destination_slugs": slugs}
+    )
+    assert response.status_code == 422
 
 
 def test_unsupported_topic_returns_guide_without_inventing_an_answer(
@@ -198,7 +257,9 @@ def test_gemini_receives_only_relevant_catalog_excerpts(
     assert [source["title"] for source in sources] == (
         ["Overview", "Top attractions"] if section == "Overview" else [section]
     )
-    assert response.json() == {
+    payload = response.json()
+    assert payload.pop("suggested_topics")
+    assert payload == {
         "message": "A concise catalog answer.",
         "guides": [
             {
@@ -237,7 +298,7 @@ def test_comparison_retrieves_each_destination_within_context_limits(
         ("Opening hours for temple sites in Trichy?", "don’t verify live weather"),
         ("When does Rockfort Temple in Trichy open?", "don’t verify live weather"),
         ("Hotels in Trichy?", "doesn’t have an answer"),
-        ("Food in Mysuru?", "Which destination"),
+        ("Food in Imaginaryville?", "Which destination"),
     ],
 )
 def test_missing_catalog_evidence_skips_gemini(

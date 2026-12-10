@@ -1,29 +1,39 @@
-import { ArrowRight } from 'lucide-react'
+import { ArrowUpRight, BookOpen, MapPin } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { BuddyChat } from '@/features/buddy/BuddyChat'
+import { useBuddyConversation } from '@/features/buddy/conversation'
 import { DestinationPhoto } from '@/features/destinations/DestinationPhoto'
+import { withDestinationState } from '@/features/destinations/search'
 import { usePageTitle } from '@/hooks/usePageTitle'
-import { pageContainer, sectionSpace, textLink } from '@/utils/ui'
+import { pageContainer, textLink } from '@/utils/ui'
 
 export function BuddyPage() {
   usePageTitle('AI Travel Buddy')
+  const { state } = useBuddyConversation()
 
   return (
-    <div className={`${pageContainer} ${sectionSpace} grid grid-cols-1 items-start gap-[clamp(1.5rem,5vw,4rem)] min-[741px]:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]`}>
-      <div>
-        <h1>AI Travel Buddy</h1>
-        <p className="my-4 text-[1.1rem] text-muted">
-          Ask about what to see, what to eat, or when to go. Answers come from TripPilot’s Tamil Nadu destination guides.
+    <div className={`${pageContainer} grid grid-cols-1 items-start gap-5 pt-5 pb-8 sm:pt-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.1fr)] lg:gap-7 lg:py-9`}>
+      <div className="min-w-0 lg:pt-4">
+        <h1 className="max-w-[10ch] text-[clamp(2.25rem,5.8vw,4.6rem)] leading-[0.99] text-brand-900">AI Travel Buddy</h1>
+        <p className="mt-2 max-w-[29rem] text-sm leading-relaxed text-muted sm:text-base lg:mt-4">
+          Explore India with TripPilot’s destination guides. Ask what to see, what to eat, or when to go.
         </p>
-        <Link className={textLink} to="/destinations">
-          Browse the travel guides <ArrowRight size={18} aria-hidden="true" />
-        </Link>
-        <div className="mt-5 hidden aspect-[1.24] overflow-hidden rounded-panel bg-brand-100 min-[741px]:block">
+
+        <figure className="relative mt-6 hidden aspect-[1.2] overflow-hidden rounded-panel bg-brand-100 lg:block">
           <DestinationPhoto slug="kanyakumari" variant="detail" />
-        </div>
+          <figcaption className="absolute inset-x-0 bottom-0 flex items-center gap-1.5 bg-linear-to-t from-brand-900/95 to-transparent px-4 pt-6 pb-3 text-sm font-semibold text-paper">
+            <MapPin size={15} aria-hidden="true" /> Kanyakumari, Tamil Nadu
+          </figcaption>
+        </figure>
+
+        <Link className={`${textLink} mt-2 text-sm lg:mt-4`} to={withDestinationState('/destinations', state)}>
+          <BookOpen size={17} aria-hidden="true" /> Browse the travel guides <ArrowUpRight size={15} aria-hidden="true" />
+        </Link>
       </div>
-      <BuddyChat />
+      <div className="h-[max(32rem,calc(100dvh-15rem))] max-h-[52rem] min-w-0 overflow-hidden rounded-[1.25rem] border border-rule shadow-[0_0.65rem_2rem_rgb(25_47_36/8%)] lg:h-[max(37rem,calc(100dvh-9.25rem))]">
+        <BuddyChat />
+      </div>
     </div>
   )
 }

@@ -3,6 +3,7 @@ import { Suspense, useEffect, useRef, useState } from 'react'
 import { Await, Link, NavLink, Outlet, ScrollRestoration, useLoaderData, useLocation, useMatch } from 'react-router'
 
 import { BrandLogo } from '@/components/BrandLogo'
+import { BuddyConversationProvider } from '@/features/buddy/BuddyConversationProvider'
 import { BuddyWidget } from '@/features/buddy/BuddyWidget'
 import { useGetDestinationQuery } from '@/features/destinations/destinationsApi'
 import { withDestinationState } from '@/features/destinations/search'
@@ -101,29 +102,31 @@ export function MainLayout() {
   }, [pathname, hash])
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <a className="fixed top-4 left-4 z-5 -translate-y-[180%] rounded-lg bg-paper px-4 py-[0.65rem] text-brand-900 focus:translate-y-0" href="#main-content">Skip to main content</a>
-      <SiteHeader locationFor={locationFor} account={account} />
-      <main id="main-content" tabIndex={-1} ref={main} className="flex-1 focus:outline-none">
-        <Outlet context={account} />
-      </main>
-      <footer className="site-footer border-t border-rule bg-sand text-muted">
-        <div className={`${pageContainer} grid grid-cols-1 justify-between gap-[1.2rem] pt-[2.15rem] pb-6 min-[711px]:grid-cols-[1fr_auto]`}>
-          <div>
-            <Link to={locationFor('/')} aria-label="TripPilot home"><BrandLogo /></Link>
-            <p className="mt-[0.4rem]">A travel guide to India.</p>
+    <BuddyConversationProvider state={region.state} regionName={region.regionName} destination={destination}>
+      <div className="flex min-h-dvh flex-col">
+        <a className="fixed top-4 left-4 z-5 -translate-y-[180%] rounded-lg bg-paper px-4 py-[0.65rem] text-brand-900 focus:translate-y-0" href="#main-content">Skip to main content</a>
+        <SiteHeader locationFor={locationFor} account={account} />
+        <main id="main-content" tabIndex={-1} ref={main} className="flex-1 focus:outline-none">
+          <Outlet context={account} />
+        </main>
+        <footer className="site-footer border-t border-rule bg-sand text-muted">
+          <div className={`${pageContainer} grid grid-cols-1 justify-between gap-[1.2rem] pt-[2.15rem] pb-6 min-[711px]:grid-cols-[1fr_auto]`}>
+            <div>
+              <Link to={locationFor('/')} aria-label="TripPilot home"><BrandLogo /></Link>
+              <p className="mt-[0.4rem]">A travel guide to India.</p>
+            </div>
+            <nav aria-label="Footer navigation" className="mt-[0.2rem] flex flex-wrap content-start gap-x-6 gap-y-[0.4rem] min-[711px]:mt-0">
+              <Link className="inline-flex min-h-11 items-center text-[0.95rem] font-semibold text-brand-700 hover:underline hover:underline-offset-[0.25em]" to={locationFor('/destinations')}>Destinations</Link>
+              <Link className="inline-flex min-h-11 items-center text-[0.95rem] font-semibold text-brand-700 hover:underline hover:underline-offset-[0.25em]" to={locationFor('/about')}>About</Link>
+              <Link className="inline-flex min-h-11 items-center text-[0.95rem] font-semibold text-brand-700 hover:underline hover:underline-offset-[0.25em]" to={locationFor('/about#photography')}>Photo credits</Link>
+              <Link className="inline-flex min-h-11 items-center text-[0.95rem] font-semibold text-brand-700 hover:underline hover:underline-offset-[0.25em]" to={locationFor('/buddy')}>AI Travel Buddy</Link>
+            </nav>
+            <small className="col-span-full border-t border-rule pt-[0.9rem]">© {new Date().getFullYear()} TripPilot</small>
           </div>
-          <nav aria-label="Footer navigation" className="mt-[0.2rem] flex flex-wrap content-start gap-x-6 gap-y-[0.4rem] min-[711px]:mt-0">
-            <Link className="inline-flex min-h-11 items-center text-[0.95rem] font-semibold text-brand-700 hover:underline hover:underline-offset-[0.25em]" to={locationFor('/destinations')}>Destinations</Link>
-            <Link className="inline-flex min-h-11 items-center text-[0.95rem] font-semibold text-brand-700 hover:underline hover:underline-offset-[0.25em]" to={locationFor('/about')}>About</Link>
-            <Link className="inline-flex min-h-11 items-center text-[0.95rem] font-semibold text-brand-700 hover:underline hover:underline-offset-[0.25em]" to={locationFor('/about#photography')}>Photo credits</Link>
-            <Link className="inline-flex min-h-11 items-center text-[0.95rem] font-semibold text-brand-700 hover:underline hover:underline-offset-[0.25em]" to={locationFor('/buddy')}>AI Travel Buddy</Link>
-          </nav>
-          <small className="col-span-full border-t border-rule pt-[0.9rem]">© {new Date().getFullYear()} TripPilot</small>
-        </div>
-      </footer>
-      <BuddyWidget />
-      <ScrollRestoration />
-    </div>
+        </footer>
+        <BuddyWidget key={pathname} />
+        <ScrollRestoration />
+      </div>
+    </BuddyConversationProvider>
   )
 }
