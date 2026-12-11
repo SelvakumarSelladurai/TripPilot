@@ -1,10 +1,11 @@
-import { ArrowDown, ArrowLeft, ArrowUp, CalendarDays, Link2, LogOut, MapPin, Plus, Printer, Shield, Trash2, UserPlus } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, CalendarDays, Clock, Link2, LogOut, MapPin, Plus, Printer, Shield, Trash2, UserPlus } from 'lucide-react'
 import { useRef, useState, type SubmitEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 
 import { signInFor } from '@/features/auth/signInNavigation'
 import { withDestinationState } from '@/features/destinations/search'
-import type { TripDetail } from '@/types/trips'
+import type { TripChecklistItem, TripDetail, TripStopInput } from '@/types/trips'
+import { formatDateRange, formatDayDate, formatPlannedTime } from '@/utils/tripDates'
 import {
   btnNav,
   catalogHeader,
@@ -18,11 +19,81 @@ import {
   tripSelect,
 } from '@/utils/ui'
 
+import { TripChecklist } from './TripChecklist'
 import { TripCollaborators } from './TripCollaborators'
 import { TripDestinationPicker } from './TripDestinationPicker'
 import { TripRouteMap } from './TripRouteMap'
 import { TripSharing } from './TripSharing'
 import { useDeleteTripMutation, useLeaveOrDeclineTripMutation, useUpdateTripMutation } from './tripsApi'
+
+function StopDetailsForm({
+  initialTime,
+  initialNote,
+  pending,
+  onSave,
+  onCancel,
+}: {
+  initialTime: string | null | undefined
+  initialNote: string | null | undefined
+  pending: boolean
+  onSave: (planned_time: string | null, note: string | null) => Promise<void>
+  onCancel: () => void
+}) {
+  const [plannedTime, setPlannedTime] = useState(initialTime ?? '')
+  const [note, setNote] = useState(initialNote ?? '')
+
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const cleanTime = plannedTime.trim() || null
+    const cleanNote = note.trim() || null
+    await onSave(cleanTime, cleanNote)
+  }
+
+  return (
+    <form className="mt-3 grid gap-2.5 rounded-xl border border-rule bg-sand p-3" onSubmit={(event) => void submit(event)}>
+      <div className="grid gap-1">
+        <label className="grid gap-1 text-sm font-semibold">
+          Planned time
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              className={`${tripInput} w-40`}
+              type="time"
+              value={plannedTime}
+              disabled={pending}
+              onChange={(event) => setPlannedTime(event.currentTarget.value)}
+            />
+            {plannedTime && (
+              <button
+                className={textLink}
+                type="button"
+                disabled={pending}
+                onClick={() => setPlannedTime('')}
+              >
+                Clear time
+              </button>
+            )}
+          </div>
+        </label>
+      </div>
+      <label className="grid gap-1 text-sm font-semibold">
+        Personal note (private unless shared)
+        <textarea
+          className="textarea textarea-bordered w-full resize-y rounded-lg border-rule bg-paper px-3 py-2 text-sm font-medium text-brand-900 transition-[border-color,box-shadow] duration-200 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 focus:outline-none"
+          maxLength={500}
+          rows={2}
+          value={note}
+          disabled={pending}
+          placeholder="Booking reference, opening tips, or reminders…"
+          onChange={(event) => setNote(event.currentTarget.value)}
+        />
+      </label>
+      <div className="flex flex-wrap items-center gap-3">
+        <button className={btnNav} type="submit" disabled={pending}>Save details</button>
+        <button className={textLink} type="button" disabled={pending} onClick={onCancel}>Cancel</button>
+      </div>
+    </form>
+  )
+}
 
 export function TripEditor({ trip, username, state, refreshing }: {
   trip: TripDetail
@@ -31,6 +102,7 @@ export function TripEditor({ trip, username, state, refreshing }: {
   refreshing: boolean
 }) {
   const [day, setDay] = useState(0)
+  const [editingKey, setEditingKey] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const dayHeading = useRef<HTMLHeadingElement>(null)
   const navigate = useNavigate()
@@ -46,16 +118,38 @@ export function TripEditor({ trip, username, state, refreshing }: {
   const tripsUrl = withDestinationState('/trips', state)
   const error = leaveState.error ?? deleteState.error ?? updateState.error
   const status = error && 'status' in error ? error.status : undefined
+  const dateRange = formatDateRange(trip.start_date, trip.day_count)
+  const activeDayDate = formatDayDate(trip.start_date, activeDay)
 
-  function draft() {
-    return trip.days.map((places) => places.map(({ slug }) => slug))
+  function draft(): TripStopInput[][] {
+    return trip.days.map((places) => places.map(({ slug, planned_time, note }) => ({
+      slug,
+      planned_time: planned_time ?? null,
+      note: note ?? null,
+    })))
   }
 
-  async function save(days: string[][], title = trip.title) {
+  async function save(
+    days: TripStopInput[][],
+    options?: {
+      title?: string
+      start_date?: string | null
+      checklist?: TripChecklistItem[]
+    },
+  ) {
     if (pending || !canEdit) return false
     deleteState.reset()
     leaveState.reset()
-    const result = await update({ ...key, plan: { days, title, revision: trip.revision } })
+    const result = await update({
+      ...key,
+      plan: {
+        days,
+        title: options?.title ?? trip.title,
+        revision: trip.revision,
+        start_date: options && 'start_date' in options ? options.start_date : (trip.start_date ?? null),
+        checklist: options?.checklist ?? trip.checklist,
+      },
+    })
     return 'data' in result
   }
 
@@ -68,7 +162,16 @@ export function TripEditor({ trip, username, state, refreshing }: {
       input.setCustomValidity('Enter a trip name.')
       input.reportValidity()
     } else if (title !== trip.title) {
-      await save(draft(), title)
+      await save(draft(), { title })
+    }
+  }
+
+  async function saveStartDate(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const input = event.currentTarget.elements.namedItem('start_date') as HTMLInputElement
+    const nextDate = input.value.trim() || null
+    if (nextDate !== (trip.start_date ?? null)) {
+      await save(draft(), { start_date: nextDate })
     }
   }
 
@@ -80,15 +183,18 @@ export function TripEditor({ trip, username, state, refreshing }: {
     if (!canEdit) return false
     const days = draft()
     const selectedDay = days[activeDay]
-    if (!selectedDay || selectedDay.length >= 30 || selectedDay.includes(slug)) return false
-    selectedDay.push(slug)
+    if (!selectedDay || selectedDay.length >= 30 || selectedDay.some((stop) => stop.slug === slug)) return false
+    selectedDay.push({ slug })
     return save(days)
   }
 
   async function removeStop(index: number) {
     const days = draft()
     days[activeDay]?.splice(index, 1)
-    if (await save(days)) dayHeading.current?.focus()
+    if (await save(days)) {
+      setEditingKey(null)
+      dayHeading.current?.focus()
+    }
   }
 
   async function reorderStop(index: number, direction: -1 | 1) {
@@ -108,13 +214,23 @@ export function TripEditor({ trip, username, state, refreshing }: {
     const current = days[activeDay]
     const target = days[nextDay]
     const stop = current?.[index]
-    if (!current || !target || !stop || target.includes(stop) || target.length >= 30) return
+    if (!current || !target || !stop || target.some((item) => item.slug === stop.slug) || target.length >= 30) return
     current.splice(index, 1)
     target.push(stop)
     if (await save(days)) {
+      setEditingKey(null)
       setDay(nextDay)
       dayHeading.current?.focus()
     }
+  }
+
+  async function saveStopDetails(index: number, planned_time: string | null, note: string | null) {
+    const days = draft()
+    const currentDay = days[activeDay]
+    const stop = currentDay?.[index]
+    if (!stop) return
+    currentDay[index] = { ...stop, planned_time, note }
+    if (await save(days)) setEditingKey(null)
   }
 
   async function confirmRemoval() {
@@ -142,7 +258,8 @@ export function TripEditor({ trip, username, state, refreshing }: {
           </Link>
           <h1 className="wrap-anywhere">{trip.title}</h1>
           <p className="mt-2 text-muted">
-            {trip.day_count} {trip.day_count === 1 ? 'day' : 'days'} · {trip.stop_count} {trip.stop_count === 1 ? 'stop' : 'stops'}
+            {trip.day_count} {trip.day_count === 1 ? 'day' : 'days'}
+            {dateRange ? ` (${dateRange})` : ''} · {trip.stop_count} {trip.stop_count === 1 ? 'stop' : 'stops'}
             {!isOwner && ` · Shared by @${trip.owner_username} (${canEdit ? 'Editor access' : 'View only'})`}
           </p>
           <div className="mt-[0.7rem] flex flex-wrap items-center gap-x-4 gap-y-[0.4rem]">
@@ -180,17 +297,24 @@ export function TripEditor({ trip, username, state, refreshing }: {
           <div className="min-w-0">
             <section aria-labelledby="trip-day-title">
               <div className="mb-[1.15rem] flex flex-wrap gap-2" role="group" aria-label="Itinerary days">
-                {trip.days.map((_, index) => (
-                  <button
-                    className={`${btnNav} aria-pressed:border-brand-700 aria-pressed:bg-brand-700 aria-pressed:text-paper aria-pressed:hover:border-brand-700 aria-pressed:hover:bg-brand-700 aria-pressed:hover:text-paper`}
-                    type="button"
-                    key={index}
-                    aria-pressed={index === activeDay}
-                    onClick={() => setDay(index)}
-                  >
-                    Day {index + 1}
-                  </button>
-                ))}
+                {trip.days.map((_, index) => {
+                  const dayDate = formatDayDate(trip.start_date, index)
+                  return (
+                    <button
+                      className={`${btnNav} ${dayDate ? 'flex-col items-start gap-0 py-1.5 text-left leading-tight' : ''} aria-pressed:border-brand-700 aria-pressed:bg-brand-700 aria-pressed:text-paper aria-pressed:hover:border-brand-700 aria-pressed:hover:bg-brand-700 aria-pressed:hover:text-paper`}
+                      type="button"
+                      key={index}
+                      aria-pressed={index === activeDay}
+                      onClick={() => {
+                        setEditingKey(null)
+                        setDay(index)
+                      }}
+                    >
+                      <span>Day {index + 1}</span>
+                      {dayDate && <span className="text-[0.75rem] font-normal opacity-85">{dayDate}</span>}
+                    </button>
+                  )
+                })}
                 {canEdit && (
                   <button
                     className={btnNav}
@@ -203,81 +327,122 @@ export function TripEditor({ trip, username, state, refreshing }: {
                 )}
               </div>
               <div className={sectionHeading}>
-                <h2 id="trip-day-title" ref={dayHeading} tabIndex={-1}>Day {activeDay + 1}</h2>
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <h2 id="trip-day-title" ref={dayHeading} tabIndex={-1}>Day {activeDay + 1}</h2>
+                  {activeDayDate && <span className="text-[1rem] font-medium text-muted">{activeDayDate}</span>}
+                </div>
                 {pending && <span role="status">Updating trip…</span>}
               </div>
               {stops.length ? (
                 <ol className="grid gap-[0.8rem]">
-                  {stops.map(({ slug, name_en, state: stopState }, index) => (
-                    <li
-                      style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
-                      className="group card flex-row items-start gap-3 rounded-panel border border-rule bg-paper p-3 transition-[transform,border-color,box-shadow] duration-250 ease-out hover:border-brand-600 hover:shadow-[0_0.75rem_1.7rem_-0.4rem_rgb(25_47_36/12%)] motion-safe:animate-card-enter motion-safe:hover:-translate-y-0.5"
-                      key={slug}
-                    >
-                      <span
-                        className="grid size-[2.1rem] shrink-0 place-items-center rounded-full bg-brand-50 text-[0.9rem] font-bold text-brand-700 transition-[background-color,color,transform] duration-200 group-hover:scale-105 group-hover:bg-brand-700 group-hover:text-paper"
-                        aria-hidden="true"
+                  {stops.map(({ slug, name_en, state: stopState, planned_time, note }, index) => {
+                    const stopKey = `${activeDay}:${slug}`
+                    const isEditing = editingKey === stopKey
+                    const formattedTime = formatPlannedTime(planned_time)
+                    return (
+                      <li
+                        style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
+                        className="group card flex-row items-start gap-3 rounded-panel border border-rule bg-paper p-3 transition-[transform,border-color,box-shadow] duration-250 ease-out hover:border-brand-600 hover:shadow-[0_0.75rem_1.7rem_-0.4rem_rgb(25_47_36/12%)] motion-safe:animate-card-enter motion-safe:hover:-translate-y-0.5"
+                        key={slug}
                       >
-                        {index + 1}
-                      </span>
-                      <div className="min-w-0">
-                        <Link className={`${textLink} wrap-anywhere`} to={withDestinationState('/destinations/' + slug, stopState)}>
-                          {name_en}
-                        </Link>
-                        {canEdit && (
-                          <div className="mt-[0.3rem] flex flex-wrap gap-[0.45rem]">
-                            <button
-                              className={`${btnNav} w-11 justify-center px-0`}
-                              type="button"
-                              aria-label={`Move ${name_en} up`}
-                              disabled={pending || index === 0}
-                              onClick={() => void reorderStop(index, -1)}
-                            >
-                              <ArrowUp size={16} aria-hidden="true" />
-                            </button>
-                            <button
-                              className={`${btnNav} w-11 justify-center px-0`}
-                              type="button"
-                              aria-label={`Move ${name_en} down`}
-                              disabled={pending || index === stops.length - 1}
-                              onClick={() => void reorderStop(index, 1)}
-                            >
-                              <ArrowDown size={16} aria-hidden="true" />
-                            </button>
-                            {trip.days.length > 1 && (
-                              <select
-                                className={`${tripSelect} w-auto`}
-                                aria-label={`Move ${name_en} to another day`}
-                                value={activeDay}
-                                disabled={pending}
-                                onChange={(event) => void moveStop(index, Number(event.currentTarget.value))}
+                        <span
+                          className="grid size-[2.1rem] shrink-0 place-items-center rounded-full bg-brand-50 text-[0.9rem] font-bold text-brand-700 transition-[background-color,color,transform] duration-200 group-hover:scale-105 group-hover:bg-brand-700 group-hover:text-paper"
+                          aria-hidden="true"
+                        >
+                          {index + 1}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <Link className={`${textLink} wrap-anywhere`} to={withDestinationState('/destinations/' + slug, stopState)}>
+                            {name_en}
+                          </Link>
+                          {!isEditing && formattedTime && (
+                            <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-brand-700">
+                              <Clock size={14} aria-hidden="true" /> {formattedTime}
+                            </p>
+                          )}
+                          {!isEditing && note && (
+                            <p className="mt-1 whitespace-pre-line text-sm wrap-anywhere text-muted">{note}</p>
+                          )}
+                          {canEdit && (
+                            <div className="mt-[0.35rem] flex flex-wrap gap-[0.45rem]">
+                              <button
+                                className={`${btnNav} w-11 justify-center px-0`}
+                                type="button"
+                                aria-label={`Move ${name_en} up`}
+                                disabled={pending || index === 0}
+                                onClick={() => void reorderStop(index, -1)}
                               >
-                                <option value={activeDay}>Move to day</option>
-                                {trip.days.map((other, otherIndex) => otherIndex !== activeDay && (
-                                  <option
-                                    key={otherIndex}
-                                    value={otherIndex}
-                                    disabled={other.length >= 30 || other.some((stop) => stop.slug === slug)}
-                                  >
-                                    Day {otherIndex + 1}
-                                  </option>
-                                ))}
-                              </select>
-                            )}
-                            <button
-                              className={`${btnNav} w-11 justify-center px-0`}
-                              type="button"
-                              aria-label={`Remove ${name_en} from Day ${activeDay + 1}`}
-                              disabled={pending}
-                              onClick={() => void removeStop(index)}
-                            >
-                              <Trash2 size={16} aria-hidden="true" />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </li>
-                  ))}
+                                <ArrowUp size={16} aria-hidden="true" />
+                              </button>
+                              <button
+                                className={`${btnNav} w-11 justify-center px-0`}
+                                type="button"
+                                aria-label={`Move ${name_en} down`}
+                                disabled={pending || index === stops.length - 1}
+                                onClick={() => void reorderStop(index, 1)}
+                              >
+                                <ArrowDown size={16} aria-hidden="true" />
+                              </button>
+                              {trip.days.length > 1 && (
+                                <select
+                                  className={`${tripSelect} w-auto`}
+                                  aria-label={`Move ${name_en} to another day`}
+                                  value={activeDay}
+                                  disabled={pending}
+                                  onChange={(event) => void moveStop(index, Number(event.currentTarget.value))}
+                                >
+                                  <option value={activeDay}>Move to day</option>
+                                  {trip.days.map((other, otherIndex) => {
+                                    if (otherIndex === activeDay) return null
+                                    const otherDate = formatDayDate(trip.start_date, otherIndex)
+                                    return (
+                                      <option
+                                        key={otherIndex}
+                                        value={otherIndex}
+                                        disabled={other.length >= 30 || other.some((stop) => stop.slug === slug)}
+                                      >
+                                        Day {otherIndex + 1}{otherDate ? ` (${otherDate})` : ''}
+                                      </option>
+                                    )
+                                  })}
+                                </select>
+                              )}
+                              <button
+                                className={btnNav}
+                                type="button"
+                                aria-expanded={isEditing}
+                                aria-label={`Schedule and note for ${name_en}`}
+                                disabled={pending}
+                                onClick={() => setEditingKey(isEditing ? null : stopKey)}
+                              >
+                                <Clock size={15} aria-hidden="true" />
+                                {planned_time || note ? 'Edit details' : 'Time & note'}
+                              </button>
+                              <button
+                                className={`${btnNav} w-11 justify-center px-0`}
+                                type="button"
+                                aria-label={`Remove ${name_en} from Day ${activeDay + 1}`}
+                                disabled={pending}
+                                onClick={() => void removeStop(index)}
+                              >
+                                <Trash2 size={16} aria-hidden="true" />
+                              </button>
+                            </div>
+                          )}
+                          {canEdit && isEditing && (
+                            <StopDetailsForm
+                              key={`${trip.revision}-${stopKey}`}
+                              initialTime={planned_time}
+                              initialNote={note}
+                              pending={pending}
+                              onSave={(nextTime, nextNote) => saveStopDetails(index, nextTime, nextNote)}
+                              onCancel={() => setEditingKey(null)}
+                            />
+                          )}
+                        </div>
+                      </li>
+                    )
+                  })}
                 </ol>
               ) : (
                 <div className="mt-4 flex items-center gap-[0.6rem] rounded-panel border border-rule bg-sand p-[1.2rem] text-muted [&>svg]:shrink-0 [&>svg]:text-brand-700">
@@ -285,7 +450,20 @@ export function TripEditor({ trip, username, state, refreshing }: {
                 </div>
               )}
             </section>
-            <TripRouteMap days={trip.days} activeDay={activeDay} />
+            <TripRouteMap
+              days={trip.days}
+              activeDay={activeDay}
+              startDate={trip.start_date}
+              tripId={trip.id}
+              username={username}
+              revision={trip.revision}
+            />
+            <TripChecklist
+              items={trip.checklist}
+              pending={pending}
+              readOnly={!canEdit}
+              onSave={(checklist) => save(draft(), { checklist })}
+            />
           </div>
           <aside className="grid gap-[0.8rem]">
             {canEdit && (
@@ -323,6 +501,34 @@ export function TripEditor({ trip, username, state, refreshing }: {
                     />
                   </label>
                   <button className={btnNav} type="submit" disabled={pending}>Rename trip</button>
+                </form>
+                <form className="mt-4 grid justify-items-start gap-[0.7rem] border-t border-rule pt-3" onSubmit={(event) => void saveStartDate(event)}>
+                  <label className="grid w-full gap-[0.35rem] font-semibold">
+                    Start date (optional)
+                    <input
+                      className={`${tripInput} w-full max-w-[13rem]`}
+                      name="start_date"
+                      type="date"
+                      min="1900-01-01"
+                      max="2100-12-31"
+                      key={trip.start_date ?? 'unset'}
+                      defaultValue={trip.start_date ?? ''}
+                      disabled={pending}
+                    />
+                  </label>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button className={btnNav} type="submit" disabled={pending}>Save date</button>
+                    {trip.start_date && (
+                      <button
+                        className={textLink}
+                        type="button"
+                        disabled={pending}
+                        onClick={() => void save(draft(), { start_date: null })}
+                      >
+                        Clear date
+                      </button>
+                    )}
+                  </div>
                 </form>
                 <div className="mt-[0.65rem] flex flex-wrap gap-x-[0.9rem] gap-y-[0.3rem] empty:hidden">
                   {trip.days.length > 1 && trip.days.at(-1)?.length === 0 && (

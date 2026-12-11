@@ -10,6 +10,11 @@ import { btnForest, btnNav, textLink, tripInput, tripPanel } from '@/utils/ui'
 export function TripSharing({ id, username }: { id: string; username: string }) {
   const heading = useId()
   const [copyStatus, setCopyStatus] = useState('')
+  const [optimisticFlags, setOptimisticFlags] = useState<{
+    token: string | null
+    share_notes: boolean
+    share_checklist: boolean
+  } | null>(null)
   const linkField = useRef<HTMLInputElement>(null)
   const key = { id, username }
   const { currentData, isFetching, isError, error, refetch } = useGetTripShareQuery(key)
@@ -19,6 +24,12 @@ export function TripSharing({ id, username }: { id: string; username: string }) 
   const signedOut = failure && 'status' in failure && failure.status === 401
   const path = currentData?.token ? '/shared-trip#' + currentData.token : ''
   const url = path ? new URL(path, window.location.origin).href : ''
+  const shareNotes = optimisticFlags && optimisticFlags.token === currentData?.token
+    ? optimisticFlags.share_notes
+    : (currentData?.share_notes ?? false)
+  const shareChecklist = optimisticFlags && optimisticFlags.token === currentData?.token
+    ? optimisticFlags.share_checklist
+    : (currentData?.share_checklist ?? false)
 
   async function copy() {
     if (!url || pending) return
@@ -34,7 +45,27 @@ export function TripSharing({ id, username }: { id: string; username: string }) 
 
   function changeSharing(enabled: boolean) {
     setCopyStatus('')
+    setOptimisticFlags(null)
     void setSharing({ ...key, enabled })
+  }
+
+  async function updateShareFlags(nextNotes: boolean, nextChecklist: boolean) {
+    if (!currentData) return
+    setOptimisticFlags({
+      token: currentData.token,
+      share_notes: nextNotes,
+      share_checklist: nextChecklist,
+    })
+    try {
+      await setSharing({
+        ...key,
+        enabled: true,
+        share_notes: nextNotes,
+        share_checklist: nextChecklist,
+      })
+    } finally {
+      setOptimisticFlags(null)
+    }
   }
 
   return (
@@ -47,7 +78,7 @@ export function TripSharing({ id, username }: { id: string; username: string }) 
       <h2 className="flex items-center gap-[0.45rem] text-[1.5rem]" id={heading}>
         <Link2 className="shrink-0 text-brand-700" size={20} aria-hidden="true" /> Share trip
       </h2>
-      <p>Anyone with the link can view the trip title and itinerary, including future edits.</p>
+      <p>Anyone with the link can view the itinerary and future edits. Personal notes and checklists stay private unless you include them.</p>
       {isError ? (
         <div role="alert">
           <p>Couldn’t load sharing settings.</p>
@@ -74,6 +105,29 @@ export function TripSharing({ id, username }: { id: string; username: string }) 
               </button>
               <Link className={textLink} to={path} target="_blank" rel="noopener noreferrer">Preview shared trip</Link>
             </div>
+            <fieldset className="grid w-full gap-1.5 border-t border-rule pt-2.5">
+              <legend className="text-sm font-semibold text-brand-900">Private details on share link</legend>
+              <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm">
+                <input
+                  className="checkbox checkbox-sm checkbox-primary rounded border-rule"
+                  type="checkbox"
+                  checked={shareNotes}
+                  disabled={pending}
+                  onChange={(event) => void updateShareFlags(event.currentTarget.checked, shareChecklist)}
+                />
+                Include personal stop notes
+              </label>
+              <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm">
+                <input
+                  className="checkbox checkbox-sm checkbox-primary rounded border-rule"
+                  type="checkbox"
+                  checked={shareChecklist}
+                  disabled={pending}
+                  onChange={(event) => void updateShareFlags(shareNotes, event.currentTarget.checked)}
+                />
+                Include trip checklist
+              </label>
+            </fieldset>
             <button className={textLink} type="button" disabled={pending} onClick={() => changeSharing(false)}>
               Turn off sharing
             </button>

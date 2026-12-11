@@ -9,7 +9,9 @@ import type {
   TripDraftResponse,
   TripInvitation,
   TripItinerary,
+  TripRoadRoute,
   TripShare,
+  TripShareUpdate,
   TripSummary,
   TripUpdate,
 } from '@/types/trips'
@@ -40,6 +42,11 @@ export function fetchTrip(id: string, signal: AbortSignal) {
   return apiRequest<TripDetail>(tripPath(id), { signal })
 }
 
+export function fetchTripRoute(id: string, signal: AbortSignal, day?: number) {
+  const query = day !== undefined ? `?day=${encodeURIComponent(String(day))}` : ''
+  return apiRequest<TripRoadRoute>(tripPath(id) + '/route' + query, { signal })
+}
+
 export function createTrip(body: TripCreate, signal: AbortSignal) {
   return apiRequest<TripSummary>('/trips', { method: 'POST', headers: authHeaders, body, signal })
 }
@@ -60,8 +67,10 @@ export function fetchTripShare(id: string, signal: AbortSignal) {
   return apiRequest<TripShare>(tripPath(id) + '/share', { signal })
 }
 
-export function enableTripShare(id: string, signal: AbortSignal) {
-  return apiRequest<TripShare>(tripPath(id) + '/share', { method: 'PUT', headers: authHeaders, signal })
+export function enableTripShare(id: string, signal: AbortSignal, options?: TripShareUpdate) {
+  return apiRequest<TripShare>(tripPath(id) + '/share', {
+    method: 'PUT', headers: authHeaders, ...(options ? { body: options } : {}), signal,
+  })
 }
 
 export function disableTripShare(id: string, signal: AbortSignal) {

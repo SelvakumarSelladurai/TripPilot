@@ -33,7 +33,7 @@ def test_share_is_owner_controlled_read_only_and_revocable(
         path = f"/api/trips/{trip_id}"
         share = f"{path}/share"
         private = owner.get(share)
-        assert private.json() == {"token": None}
+        assert private.json() == {"token": None, "share_notes": False, "share_checklist": False}
         assert private.headers["cache-control"] == "no-store"
         assert owner.put(share).status_code == 403
         assert owner.delete(share).status_code == 403
@@ -54,7 +54,11 @@ def test_share_is_owner_controlled_read_only_and_revocable(
             token = responses[0].json()["token"]
             assert len(token) == 43
             assert responses[1].json()["token"] == token
-            assert owner.get(share).json() == {"token": token}
+            assert owner.get(share).json() == {
+                "token": token,
+                "share_notes": False,
+                "share_checklist": False,
+            }
             assert "share_token" not in owner.get(path).json()
 
             published = other.post(RESOLVE, json={"token": token})
@@ -92,7 +96,11 @@ def test_share_is_owner_controlled_read_only_and_revocable(
             assert updated["days"][1] == []
             assert owner.delete(share, headers=HEADERS).status_code == 204
             assert owner.delete(share, headers=HEADERS).status_code == 204
-            assert owner.get(share).json() == {"token": None}
+            assert owner.get(share).json() == {
+                "token": None,
+                "share_notes": False,
+                "share_checklist": False,
+            }
             revoked = other.post(RESOLVE, json={"token": token})
             assert revoked.status_code == 404
             assert revoked.headers["cache-control"] == "no-store"
@@ -102,5 +110,77 @@ def test_share_is_owner_controlled_read_only_and_revocable(
             assert other.post(RESOLVE, json={"token": replacement}).status_code == 200
             assert owner.delete(path, headers=HEADERS).status_code == 204
             assert other.post(RESOLVE, json={"token": replacement}).status_code == 404
+    finally:
+        owner.cookies.clear()
+
+
+def test_share_keeps_personal_notes_and_checklist_private_unless_explicitly_shared(
+    catalog_client: TestClient, catalog_settings: Settings
+) -> None:
+    owner = catalog_client
+    sign_in(owner, "privacy_owner")
+    try:
+        created = owner.post(
+            "/api/trips",
+            json={
+                "title": "Kerala holiday",
+                "day_count": 2,
+                "start_date": "2026-12-24",
+                "days": [
+                    [{"slug": "kochi", "planned_time": "10:00", "note": "Private hotel PIN 1234"}],
+                    [{"slug": "munnar"}],
+                ],
+                "checklist": [{"label": "Carry passport", "completed": True}],
+            },
+            headers=HEADERS,
+        )
+        assert created.status_code == 201
+        trip_id = created.json()["id"]
+        share_url = f"/api/trips/{trip_id}/share"
+
+        enabled = owner.put(share_url, headers=HEADERS)
+        assert enabled.status_code == 200
+        share_data = enabled.json()
+        assert share_data["share_notes"] is False
+        assert share_data["share_checklist"] is False
+        token = share_data["token"]
+
+        with TestClient(create_app(catalog_settings)) as guest:
+            private_default = guest.post(RESOLVE, json={"token": token}).json()
+            assert private_default["start_date"] == "2026-12-24"
+            assert private_default["days"][0][0]["planned_time"] == "10:00"
+            assert "note" not in private_default["days"][0][0]
+            assert "checklist" not in private_default
+
+            # Opt in to sharing notes only (token remains unchanged)
+            notes_only = owner.put(share_url, json={"share_notes": True}, headers=HEADERS).json()
+            assert notes_only == {
+                "token": token,
+                "share_notes": True,
+                "share_checklist": False,
+            }
+            with_notes = guest.post(RESOLVE, json={"token": token}).json()
+            assert with_notes["days"][0][0]["note"] == "Private hotel PIN 1234"
+            assert "checklist" not in with_notes
+
+            # Opt in to sharing checklist too
+            both = owner.put(share_url, json={"share_checklist": True}, headers=HEADERS).json()
+            assert both == {
+                "token": token,
+                "share_notes": True,
+                "share_checklist": True,
+            }
+            with_both = guest.post(RESOLVE, json={"token": token}).json()
+            assert with_both["days"][0][0]["note"] == "Private hotel PIN 1234"
+            assert with_both["checklist"] == [{"label": "Carry passport", "completed": True}]
+
+            # Turning off sharing resets share_notes and share_checklist to false
+            assert owner.delete(share_url, headers=HEADERS).status_code == 204
+            re_enabled = owner.put(share_url, headers=HEADERS).json()
+            assert re_enabled["share_notes"] is False
+            assert re_enabled["share_checklist"] is False
+            re_shared = guest.post(RESOLVE, json={"token": re_enabled["token"]}).json()
+            assert "note" not in re_shared["days"][0][0]
+            assert "checklist" not in re_shared
     finally:
         owner.cookies.clear()

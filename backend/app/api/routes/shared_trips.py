@@ -14,7 +14,11 @@ class SharedTripRoute(AccountRoute):
 router = APIRouter(prefix="/shared-trips", tags=["shared trips"], route_class=SharedTripRoute)
 
 
-@router.post("/resolve", summary="Read the itinerary for an active share link")
+@router.post(
+    "/resolve",
+    summary="Read the itinerary for an active share link",
+    response_model_exclude_none=True,
+)
 def resolve_shared_trip(request: ResolveTripShare, db: DatabaseDep) -> TripItinerary:
     trip = get_shared_trip(db, request.token)
     if trip is None:

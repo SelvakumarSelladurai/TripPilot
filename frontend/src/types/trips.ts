@@ -2,6 +2,7 @@ interface TripOverview {
   title: string
   day_count: number
   stop_count: number
+  start_date?: string | null
 }
 
 export type TripAccessRole = 'owner' | 'editor' | 'viewer'
@@ -18,31 +19,58 @@ export interface TripStop {
   slug: string
   name_en: string
   state: string
+  planned_time?: string | null
+  note?: string | null
+}
+
+export interface TripStopInput {
+  slug: string
+  planned_time?: string | null
+  note?: string | null
+}
+
+export interface TripChecklistItem {
+  label: string
+  completed: boolean
 }
 
 export interface TripItinerary extends TripOverview {
   days: TripStop[][]
+  checklist?: TripChecklistItem[] | null
 }
 
 export interface TripDetail extends TripSummary, TripItinerary {
+  checklist: TripChecklistItem[]
   revision: number
 }
 
 export interface TripShare {
   token: string | null
+  share_notes: boolean
+  share_checklist: boolean
+}
+
+export interface TripShareUpdate {
+  share_notes?: boolean
+  share_checklist?: boolean
 }
 
 export interface TripCreate {
   title: string
   day_count: number
-  days?: string[][]
+  days?: (string | TripStopInput)[][]
+  start_date?: string | null
+  checklist?: TripChecklistItem[]
 }
 
 export interface TripUpdate {
   title: string
   revision: number
-  days: string[][]
+  days: (string | TripStopInput)[][]
+  start_date?: string | null
+  checklist?: TripChecklistItem[]
 }
+
 
 export interface TripDraftRequest {
   prompt: string
@@ -75,4 +103,24 @@ export interface TripInvitation extends TripOverview {
   owner_username: string
   role: CollaboratorRole
   created_at: string
+}
+
+export type RouteLegStatus = 'ok' | 'unavailable'
+export type RouteProviderStatus = 'ok' | 'partial' | 'unavailable' | 'disabled'
+
+export interface TripRouteLeg {
+  from_slug: string
+  to_slug: string
+  from_day: number
+  to_day: number
+  status: RouteLegStatus
+  distance_meters: number | null
+  duration_seconds: number | null
+  geometry: [number, number][] | null
+}
+
+export interface TripRoadRoute {
+  provider: 'openrouteservice' | null
+  provider_status: RouteProviderStatus
+  legs: TripRouteLeg[]
 }

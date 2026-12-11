@@ -1,10 +1,11 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
 from app.api.account_access import AccountRoute, CurrentAccountDep, require_auth_header
 from app.api.deps import DatabaseDep, SettingsDep
 from app.schemas.trip_drafts import TripDraft, TripDraftNeedsInput, TripDraftRequest
+from app.schemas.trip_routes import TripRoadRoute
 from app.schemas.trips import (
     CollaboratorInvite,
     CollaboratorRoleUpdate,
@@ -14,11 +15,13 @@ from app.schemas.trips import (
     TripDetail,
     TripInvitation,
     TripShare,
+    TripShareUpdate,
     TripSummary,
     TripUpdate,
 )
 from app.services import trips as service
 from app.services.destinations import DestinationCatalogUnavailable
+from app.services.routing import compute_trip_route
 from app.services.trip_drafts import draft_trip
 
 router = APIRouter(prefix="/trips", tags=["trips"], route_class=AccountRoute)
@@ -90,6 +93,20 @@ def get_trip(trip_id: UUID, db: DatabaseDep, account: CurrentAccountDep) -> Trip
     return trip
 
 
+@router.get("/{trip_id}/route", summary="Get road route estimates for a trip itinerary")
+async def get_trip_route(
+    trip_id: UUID,
+    db: DatabaseDep,
+    account: CurrentAccountDep,
+    settings: SettingsDep,
+    day: int | None = Query(default=None, ge=1, le=30),
+) -> TripRoadRoute:
+    trip = service.get_trip(db, account.id, trip_id)
+    if trip is None:
+        raise HTTPException(404, "Trip not found")
+    return await compute_trip_route(trip, settings=settings, day=day)
+
+
 @router.put(
     "/{trip_id}",
     status_code=204,
@@ -141,8 +158,13 @@ def get_trip_share(trip_id: UUID, db: DatabaseDep, account: CurrentAccountDep) -
     summary="Enable sharing and return the active link token",
     dependencies=[Depends(require_auth_header)],
 )
-def enable_trip_share(trip_id: UUID, db: DatabaseDep, account: CurrentAccountDep) -> TripShare:
-    status, sharing = service.enable_trip_share(db, account.id, trip_id)
+def enable_trip_share(
+    trip_id: UUID,
+    db: DatabaseDep,
+    account: CurrentAccountDep,
+    options: TripShareUpdate | None = None,
+) -> TripShare:
+    status, sharing = service.enable_trip_share(db, account.id, trip_id, options)
     if status == "forbidden":
         raise HTTPException(403, "Only the trip owner can manage share links")
     if status == "missing" or sharing is None:

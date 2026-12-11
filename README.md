@@ -179,27 +179,35 @@ All three endpoints require a valid session. Saving and removing require
 
 ## Trip Planner
 
-Open **Trips** to create a private itinerary. Pick a day and add a saved destination, or use
-**Add to trip** from a saved card or destination guide. Reorder stops, move them between days,
-and add days as the plan grows. Trip plans are stored in PostgreSQL and use canonical catalog
-destinations across all regions.
+Open **Trips** to create a private itinerary. Set an optional start date to display calendar dates
+beside each day, pick a day and add a saved destination, or use **Add to trip** from a saved card
+or destination guide. Attach an optional planned time and personal note to each stop — both move with
+the stop when you reorder it or move it to another day. Use the **Trip checklist** to track packing
+and pre-trip items alongside your itinerary. Reorder stops, move them between days, and add days
+as the plan grows. Trip plans are stored in PostgreSQL and use canonical catalog destinations across
+all regions.
 
 The **Trip route** map follows the order of your itinerary, including connections between days.
-Switch to the selected day for a closer look. Place markers use the guide coordinates and dashed
-lines show the order of stops. Select **Directions** beside a stop to open the driving route
-from the preceding stop in Google Maps. Map tiles come from OpenStreetMap.
+Switch to the selected day for a closer look. Place markers use the guide coordinates and, when
+OpenRouteService road routing is enabled on the backend, solid lines show driving routes with
+estimated distance and duration (based on static road speeds without live traffic). When a road
+route is disabled or cannot be reached (such as island legs or a provider outage), dashed lines
+preserve the stop order and **Directions** opens Google Maps driving directions independently of
+trip saving. Map tiles come from OpenStreetMap.
 
 | Endpoint | Behavior |
 | --- | --- |
 | `GET /api/trips` | List the signed-in account’s trips |
-| `POST /api/trips` | Create a trip with a title and day count |
-| `GET /api/trips/{id}` | Read the ordered itinerary and current revision |
-| `PUT /api/trips/{id}` | Replace the title and ordered destination slugs by day using the current revision |
+| `POST /api/trips` | Create a trip with a title, day count, and optional start date, stops, or checklist |
+| `GET /api/trips/{id}` | Read the ordered itinerary, dates, stop details, checklist, and current revision |
+| `GET /api/trips/{id}/route` | Read road route geometry, distance, and duration estimates (optional `day`) |
+| `PUT /api/trips/{id}` | Replace the title, dates, ordered stops (with planned times/notes), and checklist using the current revision |
 | `DELETE /api/trips/{id}` | Delete a trip and its stops |
 
-Trip mutations require `X-TripPilot-Auth: 1`. Each itinerary supports up to 30 days and
-30 destinations per day. A destination may appear on different days. Updates are atomic and
-return HTTP 409 if another request has already updated the submitted revision.
+Trip mutations require `X-TripPilot-Auth: 1`. Each itinerary supports up to 30 days,
+30 destinations per day, and up to 50 checklist items. A destination may appear on different days.
+Updates are atomic and return HTTP 409 if another request has already updated the submitted
+revision.
 
 ### Draft a trip with Travel Buddy
 
@@ -226,9 +234,12 @@ after accepting. Edits check the current trip revision so collaborators do not s
 one another. Public share links remain strictly owner-managed and read-only.
 
 Open a trip and choose **Share trip** to create a read-only link. Anyone with the link can view
-the title and current itinerary without an account. The shared page links to destination guides
-and includes a print button. **Turn off sharing** blocks future loads of that link. Re-enabling
-sharing creates a new link. **Print view** opens the same day-by-day layout privately.
+the title, dates, and current itinerary without an account. Personal stop notes and trip
+checklist items stay private by default unless the owner explicitly chooses to include them in the
+share settings. The shared page links to destination guides and includes a print button. **Turn off
+sharing** blocks future loads of that link and resets those opt-in visibility settings. Re-enabling
+sharing creates a new link. **Print view** opens the same day-by-day layout privately for the owner,
+including personal notes and checklist items.
 
 | Endpoint | Behavior |
 | --- | --- |
@@ -239,13 +250,14 @@ sharing creates a new link. **Print view** opens the same day-by-day layout priv
 | `POST /api/trips/{id}/collaborators` | Owner-only invite for an existing account (`viewer` or `editor`) |
 | `PATCH /api/trips/{id}/collaborators/{username}` | Owner-only collaborator role update |
 | `DELETE /api/trips/{id}/collaborators/{username}` | Owner-only immediate access revocation |
-| `GET /api/trips/{id}/share` | Read the owner’s current share token, or null if private |
-| `PUT /api/trips/{id}/share` | Enable sharing and return the active token |
-| `DELETE /api/trips/{id}/share` | Revoke the current share link |
+| `GET /api/trips/{id}/share` | Read the owner’s current share token (or null) and note/checklist share flags |
+| `PUT /api/trips/{id}/share` | Enable sharing or update note/checklist visibility options |
+| `DELETE /api/trips/{id}/share` | Revoke the current share link and reset note/checklist visibility |
 | `POST /api/shared-trips/resolve` | Read the public itinerary for an active token |
 
-Share and collaborator settings require the owner’s session. Mutations require `X-TripPilot-Auth: 1`.
-The public resolver returns only the title, day and stop counts, and ordered catalog stops. Share
+Share and collaborator settings require the owner’s session. Mutations require `X-TripPilot-Auth: 1`. The
+public resolver returns the title, day and stop counts, optional start date, ordered catalog stops
+(including planned times, and notes only when shared), and checklist items only when shared. Share
 links keep the token in the URL fragment and the browser sends it to the resolver in the request
 body. Responses use `Cache-Control: no-store`.
 
@@ -379,6 +391,10 @@ backend loads them through `app/core/config.py` (`Settings`). Secrets never go i
 | `BUDDY_GEMINI_TIMEOUT_SECONDS`                 | `8`            | Request deadline, up to 30 seconds |
 | `BUDDY_GEMINI_MAX_CONTEXT_SECTIONS`            | `12`           | Maximum catalog excerpts per request |
 | `BUDDY_GEMINI_MAX_CONTEXT_CHARS`               | `6000`         | Maximum characters of serialized catalog excerpts |
+| `ROUTING_ORS_ENABLED`                          | `false`        | Enable backend OpenRouteService road routing |
+| `ROUTING_ORS_API_KEY`                          | _(empty)_      | Backend-only OpenRouteService API key |
+| `ROUTING_ORS_BASE_URL`                         | `https://api.heigit.org/openrouteservice` | OpenRouteService API base URL |
+| `ROUTING_ORS_TIMEOUT_SECONDS`                  | `8`            | Request deadline, up to 30 seconds |
 | `AUTH_SESSION_SECONDS`                        | `604800`       | Session lifetime in seconds, one week by default |
 | `AUTH_COOKIE_SECURE`                          | `false`        | Require HTTPS for the session cookie, always enabled in staging and production |
 
@@ -431,4 +447,6 @@ trippilot/
 - **Phase 10** — editable, catalog-grounded trip drafts with Travel Buddy ✅
 - **Phase 11** — revocable trip links and printable itineraries ✅
 - **Phase 12** — saved account-scoped Travel Buddy conversations ✅
+- **Phase 13** — trip dates, stop details, and checklists ✅
+- **Phase 14** — OpenRouteService road routes and travel estimates ✅
 - **Phase 15** — collaborative trip planning with invitations, roles, and revocation ✅

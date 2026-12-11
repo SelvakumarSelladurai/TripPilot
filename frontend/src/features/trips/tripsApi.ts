@@ -10,6 +10,7 @@ import {
   fetchTrip,
   fetchTripCollaborators,
   fetchTripInvitations,
+  fetchTripRoute,
   fetchTripShare,
   fetchTrips,
   inviteTripCollaborator,
@@ -24,6 +25,7 @@ import type {
   TripCreate,
   TripDetail,
   TripInvitation,
+  TripRoadRoute,
   TripShare,
   TripSummary,
   TripUpdate,
@@ -50,6 +52,7 @@ async function command(load: () => Promise<void>) {
 const listTag = (username: string) => ({ type: 'TripList' as const, id: username })
 const invitationsTag = (username: string) => ({ type: 'TripInvitations' as const, id: username })
 const tripTag = ({ username, id }: TripKey) => ({ type: 'Trip' as const, id: `${username}/${id}` })
+const tripRouteTag = ({ username, id }: TripKey) => ({ type: 'TripRoute' as const, id: `${username}/${id}` })
 const tripShareTag = ({ username, id }: TripKey) => ({ type: 'TripShare' as const, id: `${username}/${id}` })
 const collaboratorsTag = ({ username, id }: TripKey) => ({ type: 'TripCollaborators' as const, id: `${username}/${id}` })
 
@@ -57,7 +60,7 @@ export const tripsApi = createApi({
   reducerPath: 'tripsApi',
   baseQuery: fakeBaseQuery<TripRequestError>(),
   keepUnusedDataFor: 0,
-  tagTypes: ['Trip', 'TripList', 'TripInvitations', 'TripShare', 'TripCollaborators'],
+  tagTypes: ['Trip', 'TripList', 'TripRoute', 'TripInvitations', 'TripShare', 'TripCollaborators'],
   endpoints: (build) => ({
     getTrips: build.query<TripSummary[], string>({
       queryFn: (_, { signal }) => request(() => fetchTrips(signal)),
@@ -81,6 +84,10 @@ export const tripsApi = createApi({
       queryFn: ({ id }, { signal }) => request(() => fetchTrip(id, signal)),
       providesTags: (_, __, key) => [tripTag(key)],
     }),
+    getTripRoute: build.query<TripRoadRoute, TripKey & { revision: number; day?: number }>({
+      queryFn: ({ id, day }, { signal }) => request(() => fetchTripRoute(id, signal, day)),
+      providesTags: (_, __, key) => [tripRouteTag(key)],
+    }),
     createTrip: build.mutation<TripSummary, { username: string; plan: TripCreate }>({
       queryFn: ({ plan }, { signal }) => request(() => createTrip(plan, signal)),
       invalidatesTags: (_, error, { username }) => error ? [] : [listTag(username)],
@@ -88,7 +95,7 @@ export const tripsApi = createApi({
     updateTrip: build.mutation<null, TripKey & { plan: TripUpdate }>({
       queryFn: ({ id, plan }, { signal }) => command(() => updateTrip(id, plan, signal)),
       invalidatesTags: (_, error, key) => !error || error.status === 409 || error.status === 403 || error.status === 404
-        ? [tripTag(key), listTag(key.username)]
+        ? [tripTag(key), tripRouteTag(key), listTag(key.username)]
         : [],
     }),
     deleteTrip: build.mutation<null, TripKey>({
@@ -99,11 +106,16 @@ export const tripsApi = createApi({
       queryFn: ({ id }, { signal }) => request(() => fetchTripShare(id, signal)),
       providesTags: (_, __, key) => [tripShareTag(key)],
     }),
-    setTripSharing: build.mutation<TripShare, TripKey & { enabled: boolean }>({
-      queryFn: ({ id, enabled }, { signal }) => request(async () => {
-        if (enabled) return enableTripShare(id, signal)
+    setTripSharing: build.mutation<TripShare, TripKey & { enabled: boolean; share_notes?: boolean; share_checklist?: boolean }>({
+      queryFn: ({ id, enabled, share_notes, share_checklist }, { signal }) => request(async () => {
+        if (enabled) {
+          const options = share_notes !== undefined || share_checklist !== undefined
+            ? { share_notes, share_checklist }
+            : undefined
+          return enableTripShare(id, signal, options)
+        }
         await disableTripShare(id, signal)
-        return { token: null }
+        return { token: null, share_notes: false, share_checklist: false }
       }),
       invalidatesTags: (_, error, key) => error ? [] : [tripShareTag(key)],
     }),
@@ -136,6 +148,7 @@ export const {
   useAcceptTripInvitationMutation,
   useLeaveOrDeclineTripMutation,
   useGetTripQuery,
+  useGetTripRouteQuery,
   useCreateTripMutation,
   useUpdateTripMutation,
   useDeleteTripMutation,

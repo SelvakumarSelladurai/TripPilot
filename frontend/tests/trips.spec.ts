@@ -110,3 +110,176 @@ test('plans a trip from saved places and guides, reorders and moves stops, and p
   await expect(page.getByRole('heading', { name: 'Your trips' })).toBeVisible()
   await expect(page.getByText('No trips yet. Create one to start planning.')).toBeVisible()
 })
+
+test('sets trip dates, preserves stop time and note across day moves and reload, and persists checklists', async ({ page }) => {
+  await page.route('https://tile.openstreetmap.org/**', (route) => route.fulfill({
+    contentType: 'image/png',
+    body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+lX2QAAAAASUVORK5CYII=', 'base64'),
+  }))
+  const username = `details_${randomUUID().slice(0, 8)}`
+  const credentials = { username, password: 'playwright test-only passphrase' }
+  const headers = { 'X-TripPilot-Auth': '1' }
+  expect(await accountRequest(async () => (await page.request.post('/api/auth/register', {
+    data: credentials, headers,
+  })).status())).toBe(201)
+  expect(await accountRequest(async () => (await page.request.post('/api/auth/login', {
+    data: credentials, headers,
+  })).status())).toBe(200)
+
+  await page.goto('/trips')
+  await page.getByLabel('Trip name').fill('Dated Nilgiris')
+  await page.getByLabel('Days', { exact: true }).fill('2')
+  await page.getByLabel('Start date (optional)').fill('2026-12-20')
+  await page.getByRole('button', { name: 'Create trip' }).click()
+  await expect(page.getByRole('heading', { name: 'Dated Nilgiris', level: 1 })).toBeVisible()
+  await expect(page.getByText('20–21 Dec 2026').or(page.getByText('20 Dec – 21 Dec 2026'))).toBeVisible()
+
+  const itinerary = page.getByRole('region', { name: /^Day \d+$/ })
+  await expect(itinerary.getByRole('button', { name: 'Day 1 Sun, 20 Dec' })).toBeVisible()
+  await expect(itinerary.getByText('Sun, 20 Dec').nth(1)).toBeVisible()
+
+  const tripId = new URL(page.url()).pathname.split('/').pop() ?? ''
+  const latest = await page.request.get('/api/trips/' + tripId)
+  const { revision } = await latest.json() as { revision: number }
+  expect((await page.request.put('/api/trips/' + tripId, {
+    data: { title: 'Dated Nilgiris', revision, days: [['ooty', 'coimbatore'], []] },
+    headers,
+  })).status()).toBe(204)
+  await page.reload()
+
+  await page.getByRole('button', { name: 'Schedule and note for Ooty' }).click()
+  await page.getByLabel('Planned time').fill('09:30')
+  await page.getByLabel('Personal note (private unless shared)').fill('Botanical garden opening hour')
+  await page.getByRole('button', { name: 'Save details' }).click()
+  await expect(itinerary.getByText('9:30 AM')).toBeVisible()
+  await expect(itinerary.getByText('Botanical garden opening hour')).toBeVisible()
+
+  // Move Ooty to Day 2 and confirm details + calendar date persist across reload
+  await page.getByLabel('Move Ooty to another day').selectOption('1')
+  await expect(itinerary.getByRole('heading', { name: 'Day 2' })).toBeVisible()
+  await expect(itinerary.getByText('Mon, 21 Dec').nth(1)).toBeVisible()
+  await expect(itinerary.getByText('9:30 AM')).toBeVisible()
+  await expect(itinerary.getByText('Botanical garden opening hour')).toBeVisible()
+
+  await page.reload()
+  await page.getByRole('button', { name: 'Day 2 Mon, 21 Dec' }).click()
+  await expect(itinerary.getByRole('link', { name: 'Ooty', exact: true })).toBeVisible()
+  await expect(itinerary.getByText('9:30 AM')).toBeVisible()
+  await expect(itinerary.getByText('Botanical garden opening hour')).toBeVisible()
+
+  // Checklist add, toggle via keyboard/click, and reload
+  const checklist = page.getByRole('region', { name: 'Trip checklist' })
+  await checklist.getByLabel('New checklist item').fill('Book toy train tickets')
+  await checklist.getByRole('button', { name: 'Add item' }).click()
+  await checklist.getByLabel('New checklist item').fill('Pack woolens')
+  await checklist.getByRole('button', { name: 'Add item' }).click()
+  await checklist.getByRole('checkbox', { name: 'Book toy train tickets' }).check()
+  await expect(checklist.getByText(/1 of 2 done/)).toBeVisible()
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.reload()
+  await expect(checklist.getByRole('checkbox', { name: 'Book toy train tickets' })).toBeChecked()
+  await expect(checklist.getByRole('checkbox', { name: 'Pack woolens' })).not.toBeChecked()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+
+  await page.getByRole('link', { name: 'All trips' }).click()
+  await expect(page.getByText(/20 Dec – 21 Dec 2026/)).toBeVisible()
+})
+
+test('displays Coimbatore to Chennai road route estimates and remains editable when route provider fails', async ({ page }) => {
+  await page.route('https://tile.openstreetmap.org/**', (route) => route.fulfill({
+    contentType: 'image/png',
+    body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+lX2QAAAAASUVORK5CYII=', 'base64'),
+  }))
+  const username = `router_${randomUUID().slice(0, 8)}`
+  const credentials = { username, password: 'playwright test-only passphrase' }
+  expect(await accountRequest(async () => (await page.request.post('/api/auth/register', {
+    data: credentials, headers: { 'X-TripPilot-Auth': '1' },
+  })).status())).toBe(201)
+
+  await page.goto('/login')
+  await page.getByLabel('Username').fill(username)
+  await page.getByLabel('Password', { exact: true }).fill(credentials.password)
+  expect(await accountRequest(async () => {
+    const login = page.waitForResponse((response) => response.url().endsWith('/api/auth/login'))
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    return (await login).status()
+  })).toBe(200)
+
+  const created = await page.request.post('/api/trips', {
+    data: { title: 'Coimbatore to Chennai Drive', day_count: 1, days: [['coimbatore', 'chennai']] },
+    headers: { 'X-TripPilot-Auth': '1' },
+  })
+  expect(created.status()).toBe(201)
+  const { id } = await created.json() as { id: string }
+
+  let failRoute = false
+  await page.route(`**/api/trips/${id}/route*`, async (route) => {
+    if (failRoute) {
+      await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ detail: 'Route service unavailable' }) })
+      return
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        provider: 'openrouteservice',
+        provider_status: 'ok',
+        legs: [{
+          from_slug: 'coimbatore',
+          to_slug: 'chennai',
+          from_day: 1,
+          to_day: 1,
+          status: 'ok',
+          distance_meters: 497400,
+          duration_seconds: 29700,
+          geometry: [[11.00083, 76.96333], [11.66, 78.15], [13.0825, 80.275]],
+        }],
+      }),
+    })
+  })
+
+  await page.goto(`/trips/${id}`)
+  const routeMap = page.getByRole('region', { name: 'Interactive trip route map' })
+  await expect(routeMap.getByTitle('1. Coimbatore · Day 1', { exact: true })).toBeVisible()
+  await expect(routeMap.getByTitle('2. Chennai · Day 1', { exact: true })).toBeVisible()
+  await expect(routeMap.locator('path.leaflet-interactive')).toHaveCount(1)
+  await expect(page.getByText('Estimated driving total: 497 km · 8h 15m')).toBeVisible()
+  await expect(page.getByText('From Coimbatore: Est. 497 km · 8h 15m')).toBeVisible()
+  await expect(page.getByText(/Road routes ©/)).toBeVisible()
+  const directions = page.getByRole('link', { name: 'Driving directions from Coimbatore to Chennai (opens Google Maps)' })
+  await expect(directions).toHaveAttribute('href', /origin=Coimbatore.*destination=Chennai/)
+
+  // Provider failure falls back to dashed order lines without blocking edits.
+  failRoute = true
+  await page.getByRole('button', { name: 'Move Chennai up' }).click()
+  await expect(routeMap.getByTitle('1. Chennai · Day 1', { exact: true })).toBeVisible()
+  await expect(routeMap.locator('path.leaflet-interactive')).toHaveCount(1)
+  await expect(page.getByText('Road route unavailable. Dashed lines show stop order; open Directions for driving routes.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Driving directions from Chennai to Coimbatore (opens Google Maps)' })).toBeVisible()
+
+  // Retrying succeeds cleanly once the provider recovers.
+  failRoute = false
+  await page.route(`**/api/trips/${id}/route*`, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        provider: 'openrouteservice',
+        provider_status: 'ok',
+        legs: [{
+          from_slug: 'chennai',
+          to_slug: 'coimbatore',
+          from_day: 1,
+          to_day: 1,
+          status: 'ok',
+          distance_meters: 498100,
+          duration_seconds: 29820,
+          geometry: [[13.0825, 80.275], [11.66, 78.15], [11.00083, 76.96333]],
+        }],
+      }),
+    })
+  })
+  await page.getByRole('button', { name: 'Retry' }).click()
+  await expect(page.getByText('From Chennai: Est. 498 km · 8h 17m')).toBeVisible()
+})

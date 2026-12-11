@@ -45,6 +45,14 @@ class Settings(BaseSettings):
     buddy_gemini_max_context_sections: int = Field(default=12, ge=1, le=40)
     buddy_gemini_max_context_chars: int = Field(default=6000, ge=1, le=20000)
 
+    # Road routing (OpenRouteService)
+    routing_ors_enabled: bool = False
+    routing_ors_api_key: SecretStr = SecretStr("")
+    routing_ors_base_url: str = Field(
+        default="https://api.heigit.org/openrouteservice", min_length=1
+    )
+    routing_ors_timeout_seconds: float = Field(default=8, gt=0, le=30)
+
     # Accounts
     auth_session_seconds: int = Field(default=604800, ge=60, le=2592000)
     auth_cookie_secure: bool = False
