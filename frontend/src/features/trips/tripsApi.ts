@@ -72,11 +72,16 @@ export const tripsApi = createApi({
       queryFn: ({ id }, { signal }) => request(() => fetchTripShare(id, signal)),
       providesTags: (_, __, key) => [tripShareTag(key)],
     }),
-    setTripSharing: build.mutation<TripShare, TripKey & { enabled: boolean }>({
-      queryFn: ({ id, enabled }, { signal }) => request(async () => {
-        if (enabled) return enableTripShare(id, signal)
+    setTripSharing: build.mutation<TripShare, TripKey & { enabled: boolean; share_notes?: boolean; share_checklist?: boolean }>({
+      queryFn: ({ id, enabled, share_notes, share_checklist }, { signal }) => request(async () => {
+        if (enabled) {
+          const options = share_notes !== undefined || share_checklist !== undefined
+            ? { share_notes, share_checklist }
+            : undefined
+          return enableTripShare(id, signal, options)
+        }
         await disableTripShare(id, signal)
-        return { token: null }
+        return { token: null, share_notes: false, share_checklist: false }
       }),
       invalidatesTags: (_, error, key) => error ? [] : [tripShareTag(key)],
     }),

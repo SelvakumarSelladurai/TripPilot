@@ -111,6 +111,81 @@ test('plans a trip from saved places and guides, reorders and moves stops, and p
   await expect(page.getByText('No trips yet. Create one to start planning.')).toBeVisible()
 })
 
+test('sets trip dates, preserves stop time and note across day moves and reload, and persists checklists', async ({ page }) => {
+  await page.route('https://tile.openstreetmap.org/**', (route) => route.fulfill({
+    contentType: 'image/png',
+    body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+lX2QAAAAASUVORK5CYII=', 'base64'),
+  }))
+  const username = `details_${randomUUID().slice(0, 8)}`
+  const credentials = { username, password: 'playwright test-only passphrase' }
+  const headers = { 'X-TripPilot-Auth': '1' }
+  expect(await accountRequest(async () => (await page.request.post('/api/auth/register', {
+    data: credentials, headers,
+  })).status())).toBe(201)
+  expect(await accountRequest(async () => (await page.request.post('/api/auth/login', {
+    data: credentials, headers,
+  })).status())).toBe(200)
+
+  await page.goto('/trips')
+  await page.getByLabel('Trip name').fill('Dated Nilgiris')
+  await page.getByLabel('Days', { exact: true }).fill('2')
+  await page.getByLabel('Start date (optional)').fill('2026-12-20')
+  await page.getByRole('button', { name: 'Create trip' }).click()
+  await expect(page.getByRole('heading', { name: 'Dated Nilgiris', level: 1 })).toBeVisible()
+  await expect(page.getByText('20–21 Dec 2026').or(page.getByText('20 Dec – 21 Dec 2026'))).toBeVisible()
+
+  const itinerary = page.getByRole('region', { name: /^Day \d+$/ })
+  await expect(itinerary.getByRole('button', { name: 'Day 1 Sun, 20 Dec' })).toBeVisible()
+  await expect(itinerary.getByText('Sun, 20 Dec').nth(1)).toBeVisible()
+
+  const tripId = new URL(page.url()).pathname.split('/').pop() ?? ''
+  const latest = await page.request.get('/api/trips/' + tripId)
+  const { revision } = await latest.json() as { revision: number }
+  expect((await page.request.put('/api/trips/' + tripId, {
+    data: { title: 'Dated Nilgiris', revision, days: [['ooty', 'coimbatore'], []] },
+    headers,
+  })).status()).toBe(204)
+  await page.reload()
+
+  await page.getByRole('button', { name: 'Schedule and note for Ooty' }).click()
+  await page.getByLabel('Planned time').fill('09:30')
+  await page.getByLabel('Personal note (private unless shared)').fill('Botanical garden opening hour')
+  await page.getByRole('button', { name: 'Save details' }).click()
+  await expect(itinerary.getByText('9:30 AM')).toBeVisible()
+  await expect(itinerary.getByText('Botanical garden opening hour')).toBeVisible()
+
+  // Move Ooty to Day 2 and confirm details + calendar date persist across reload
+  await page.getByLabel('Move Ooty to another day').selectOption('1')
+  await expect(itinerary.getByRole('heading', { name: 'Day 2' })).toBeVisible()
+  await expect(itinerary.getByText('Mon, 21 Dec').nth(1)).toBeVisible()
+  await expect(itinerary.getByText('9:30 AM')).toBeVisible()
+  await expect(itinerary.getByText('Botanical garden opening hour')).toBeVisible()
+
+  await page.reload()
+  await page.getByRole('button', { name: 'Day 2 Mon, 21 Dec' }).click()
+  await expect(itinerary.getByRole('link', { name: 'Ooty', exact: true })).toBeVisible()
+  await expect(itinerary.getByText('9:30 AM')).toBeVisible()
+  await expect(itinerary.getByText('Botanical garden opening hour')).toBeVisible()
+
+  // Checklist add, toggle via keyboard/click, and reload
+  const checklist = page.getByRole('region', { name: 'Trip checklist' })
+  await checklist.getByLabel('New checklist item').fill('Book toy train tickets')
+  await checklist.getByRole('button', { name: 'Add item' }).click()
+  await checklist.getByLabel('New checklist item').fill('Pack woolens')
+  await checklist.getByRole('button', { name: 'Add item' }).click()
+  await checklist.getByRole('checkbox', { name: 'Book toy train tickets' }).check()
+  await expect(checklist.getByText(/1 of 2 done/)).toBeVisible()
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.reload()
+  await expect(checklist.getByRole('checkbox', { name: 'Book toy train tickets' })).toBeChecked()
+  await expect(checklist.getByRole('checkbox', { name: 'Pack woolens' })).not.toBeChecked()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+
+  await page.getByRole('link', { name: 'All trips' }).click()
+  await expect(page.getByText(/20 Dec – 21 Dec 2026/)).toBeVisible()
+})
+
 test('displays Coimbatore to Chennai road route estimates and remains editable when route provider fails', async ({ page }) => {
   await page.route('https://tile.openstreetmap.org/**', (route) => route.fulfill({
     contentType: 'image/png',

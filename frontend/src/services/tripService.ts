@@ -8,6 +8,7 @@ import type {
   TripItinerary,
   TripRoadRoute,
   TripShare,
+  TripShareUpdate,
   TripSummary,
   TripUpdate,
 } from '@/types/trips'
@@ -47,8 +48,10 @@ export function fetchTripShare(id: string, signal: AbortSignal) {
   return apiRequest<TripShare>(tripPath(id) + '/share', { signal })
 }
 
-export function enableTripShare(id: string, signal: AbortSignal) {
-  return apiRequest<TripShare>(tripPath(id) + '/share', { method: 'PUT', headers: authHeaders, signal })
+export function enableTripShare(id: string, signal: AbortSignal, options?: TripShareUpdate) {
+  return apiRequest<TripShare>(tripPath(id) + '/share', {
+    method: 'PUT', headers: authHeaders, ...(options ? { body: options } : {}), signal,
+  })
 }
 
 export function disableTripShare(id: string, signal: AbortSignal) {

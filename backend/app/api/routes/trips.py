@@ -6,7 +6,14 @@ from app.api.account_access import AccountRoute, CurrentAccountDep, require_auth
 from app.api.deps import DatabaseDep, SettingsDep
 from app.schemas.trip_drafts import TripDraft, TripDraftNeedsInput, TripDraftRequest
 from app.schemas.trip_routes import TripRoadRoute
-from app.schemas.trips import TripCreate, TripDetail, TripShare, TripSummary, TripUpdate
+from app.schemas.trips import (
+    TripCreate,
+    TripDetail,
+    TripShare,
+    TripShareUpdate,
+    TripSummary,
+    TripUpdate,
+)
 from app.services import trips as service
 from app.services.destinations import DestinationCatalogUnavailable
 from app.services.routing import compute_trip_route
@@ -110,8 +117,13 @@ def get_trip_share(trip_id: UUID, db: DatabaseDep, account: CurrentAccountDep) -
     summary="Enable sharing and return the active link token",
     dependencies=[Depends(require_auth_header)],
 )
-def enable_trip_share(trip_id: UUID, db: DatabaseDep, account: CurrentAccountDep) -> TripShare:
-    sharing = service.enable_trip_share(db, account.id, trip_id)
+def enable_trip_share(
+    trip_id: UUID,
+    db: DatabaseDep,
+    account: CurrentAccountDep,
+    options: TripShareUpdate | None = None,
+) -> TripShare:
+    sharing = service.enable_trip_share(db, account.id, trip_id, options)
     if sharing is None:
         raise HTTPException(404, "Trip not found")
     return sharing

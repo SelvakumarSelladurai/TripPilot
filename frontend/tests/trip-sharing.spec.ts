@@ -76,3 +76,62 @@ test('keeps trips private until shared and revokes guest access when turned off'
     await guestContext.close()
   }
 })
+
+test('keeps personal stop notes and checklists private unless owner opts in to share them', async ({ page, browser }) => {
+  const credentials = { username: `priv_${randomUUID().slice(0, 8)}`, password: 'playwright test-only passphrase' }
+  const headers = { 'X-TripPilot-Auth': '1' }
+  expect(await accountRequest(async () => (await page.request.post('/api/auth/register', {
+    data: credentials, headers,
+  })).status())).toBe(201)
+  expect(await accountRequest(async () => (await page.request.post('/api/auth/login', {
+    data: credentials, headers,
+  })).status())).toBe(200)
+
+  const created = await page.request.post('/api/trips', {
+    data: {
+      title: 'Private details trip',
+      day_count: 1,
+      start_date: '2026-12-25',
+      days: [[{ slug: 'kochi', planned_time: '10:00', note: 'Secret locker code 4421' }]],
+      checklist: [{ label: 'Carry ID proof', completed: true }],
+    },
+    headers,
+  })
+  expect(created.status()).toBe(201)
+  const tripId: string = (await created.json()).id
+  await page.goto('/trips/' + tripId)
+
+  await page.getByRole('link', { name: 'Print view' }).click()
+  await expect(page.getByText('25 Dec 2026')).toBeVisible()
+  await expect(page.getByText('10:00 AM')).toBeVisible()
+  await expect(page.getByText('Secret locker code 4421')).toBeVisible()
+  await expect(page.getByText('Carry ID proof')).toBeVisible()
+  await page.getByRole('link', { name: 'Back to trip' }).click()
+
+  const sharing = page.getByRole('region', { name: 'Share trip' })
+  await sharing.getByRole('button', { name: 'Create share link' }).click()
+  const url = await sharing.getByRole('textbox', { name: 'Share link' }).inputValue()
+
+  const guestContext = await browser.newContext()
+  try {
+    const guest = await guestContext.newPage()
+    await guest.goto(url)
+    await expect(guest.getByRole('heading', { name: 'Private details trip' })).toBeVisible()
+    await expect(guest.getByText('25 Dec 2026')).toBeVisible()
+    await expect(guest.getByText('10:00 AM')).toBeVisible()
+    await expect(guest.getByText('Secret locker code 4421')).toHaveCount(0)
+    await expect(guest.getByText('Carry ID proof')).toHaveCount(0)
+
+    await sharing.getByRole('checkbox', { name: 'Include personal stop notes' }).check()
+    await guest.reload()
+    await expect(guest.getByText('Secret locker code 4421')).toBeVisible()
+    await expect(guest.getByText('Carry ID proof')).toHaveCount(0)
+
+    await sharing.getByRole('checkbox', { name: 'Include trip checklist' }).check()
+    await guest.reload()
+    await expect(guest.getByText('Carry ID proof')).toBeVisible()
+  } finally {
+    await guestContext.close()
+  }
+})
+
