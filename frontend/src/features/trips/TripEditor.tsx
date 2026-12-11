@@ -416,7 +416,14 @@ export function TripEditor({ trip, username, state, refreshing }: {
                 </div>
               )}
             </section>
-            <TripRouteMap days={trip.days} activeDay={activeDay} startDate={trip.start_date} />
+            <TripRouteMap
+              days={trip.days}
+              activeDay={activeDay}
+              startDate={trip.start_date}
+              tripId={trip.id}
+              username={username}
+              revision={trip.revision}
+            />
             <TripChecklist
               items={trip.checklist}
               pending={pending}

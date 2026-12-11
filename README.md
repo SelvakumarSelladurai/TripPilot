@@ -188,15 +188,19 @@ as the plan grows. Trip plans are stored in PostgreSQL and use canonical catalog
 all regions.
 
 The **Trip route** map follows the order of your itinerary, including connections between days.
-Switch to the selected day for a closer look. Place markers use the guide coordinates and dashed
-lines show the order of stops. Select **Directions** beside a stop to open the driving route
-from the preceding stop in Google Maps. Map tiles come from OpenStreetMap.
+Switch to the selected day for a closer look. Place markers use the guide coordinates and, when
+OpenRouteService road routing is enabled on the backend, solid lines show driving routes with
+estimated distance and duration (based on static road speeds without live traffic). When a road
+route is disabled or cannot be reached (such as island legs or a provider outage), dashed lines
+preserve the stop order and **Directions** opens Google Maps driving directions independently of
+trip saving. Map tiles come from OpenStreetMap.
 
 | Endpoint | Behavior |
 | --- | --- |
 | `GET /api/trips` | List the signed-in account’s trips |
 | `POST /api/trips` | Create a trip with a title, day count, and optional start date, stops, or checklist |
 | `GET /api/trips/{id}` | Read the ordered itinerary, dates, stop details, checklist, and current revision |
+| `GET /api/trips/{id}/route` | Read road route geometry, distance, and duration estimates (optional `day`) |
 | `PUT /api/trips/{id}` | Replace the title, dates, ordered stops (with planned times/notes), and checklist using the current revision |
 | `DELETE /api/trips/{id}` | Delete a trip and its stops |
 
@@ -374,6 +378,10 @@ backend loads them through `app/core/config.py` (`Settings`). Secrets never go i
 | `BUDDY_GEMINI_TIMEOUT_SECONDS`                 | `8`            | Request deadline, up to 30 seconds |
 | `BUDDY_GEMINI_MAX_CONTEXT_SECTIONS`            | `12`           | Maximum catalog excerpts per request |
 | `BUDDY_GEMINI_MAX_CONTEXT_CHARS`               | `6000`         | Maximum characters of serialized catalog excerpts |
+| `ROUTING_ORS_ENABLED`                          | `false`        | Enable backend OpenRouteService road routing |
+| `ROUTING_ORS_API_KEY`                          | _(empty)_      | Backend-only OpenRouteService API key |
+| `ROUTING_ORS_BASE_URL`                         | `https://api.heigit.org/openrouteservice` | OpenRouteService API base URL |
+| `ROUTING_ORS_TIMEOUT_SECONDS`                  | `8`            | Request deadline, up to 30 seconds |
 | `AUTH_SESSION_SECONDS`                        | `604800`       | Session lifetime in seconds, one week by default |
 | `AUTH_COOKIE_SECURE`                          | `false`        | Require HTTPS for the session cookie, always enabled in staging and production |
 
@@ -427,3 +435,4 @@ trippilot/
 - **Phase 11** — revocable trip links and printable itineraries ✅
 - **Phase 12** — saved account-scoped Travel Buddy conversations ✅
 - **Phase 13** — trip dates, stop details, and checklists ✅
+- **Phase 14** — OpenRouteService road routes and travel estimates ✅

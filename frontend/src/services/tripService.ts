@@ -1,6 +1,17 @@
 import { apiRequest } from '@/services/apiClient'
 import { authHeaders } from '@/services/authService'
-import type { TripCreate, TripDetail, TripDraftRequest, TripDraftResponse, TripItinerary, TripShare, TripShareUpdate, TripSummary, TripUpdate } from '@/types/trips'
+import type {
+  TripCreate,
+  TripDetail,
+  TripDraftRequest,
+  TripDraftResponse,
+  TripItinerary,
+  TripRoadRoute,
+  TripShare,
+  TripShareUpdate,
+  TripSummary,
+  TripUpdate,
+} from '@/types/trips'
 
 const tripPath = (id: string) => '/trips/' + encodeURIComponent(id)
 
@@ -10,6 +21,11 @@ export function fetchTrips(signal: AbortSignal) {
 
 export function fetchTrip(id: string, signal: AbortSignal) {
   return apiRequest<TripDetail>(tripPath(id), { signal })
+}
+
+export function fetchTripRoute(id: string, signal: AbortSignal, day?: number) {
+  const query = day !== undefined ? `?day=${encodeURIComponent(String(day))}` : ''
+  return apiRequest<TripRoadRoute>(tripPath(id) + '/route' + query, { signal })
 }
 
 export function createTrip(body: TripCreate, signal: AbortSignal) {
