@@ -2,6 +2,7 @@ interface TripOverview {
   title: string
   day_count: number
   stop_count: number
+  start_date?: string | null
 }
 
 export interface TripSummary extends TripOverview {
@@ -12,14 +13,29 @@ export interface TripStop {
   slug: string
   name_en: string
   state: string
+  planned_time?: string | null
+  note?: string | null
+}
+
+export interface TripChecklistItem {
+  label: string
+  completed: boolean
 }
 
 export interface TripItinerary extends TripOverview {
   days: TripStop[][]
+  checklist?: TripChecklistItem[] | null
 }
 
 export interface TripDetail extends TripSummary, TripItinerary {
   revision: number
+}
+
+export interface OfflineTripSnapshot {
+  id: string
+  username: string
+  refreshedAt: string
+  trip: TripDetail
 }
 
 export interface TripShare {

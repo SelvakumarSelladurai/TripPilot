@@ -142,7 +142,7 @@ only to the backend. TripPilot logs fallback reasons without the key, question, 
 Open `/login` to sign in or follow **Create an account**. When signed in, use **Sign out** next
 to **AI Travel Buddy** or on the account page to open the sign-out confirmation.
 Usernames are case-insensitive and use 3–32 ASCII letters, digits, or underscores. New
-passwords require at least 15 characters.
+passwords require at least 8 characters.
 The homepage sends signed-out visitors to `/login`. Use **Continue as a guest** to open the
 public destination catalog. Sign-in, registration, and sign-out use a standalone layout.
 
@@ -239,6 +239,15 @@ Share settings require the owner’s session. Mutations require `X-TripPilot-Aut
 public resolver returns the title, day and stop counts, and ordered catalog stops. Share links
 keep the token in the URL fragment and the browser sends it to the resolver in the request
 body. Responses use `Cache-Control: no-store`.
+
+### Offline itinerary access
+
+Open any trip and select **Save for offline** to store a private, read-only snapshot in browser
+`IndexedDB` alongside the static application shell cached by `/sw.js`. When the device is offline
+or in airplane mode, **Your trips**, `/trips/{id}`, and `/trips/{id}/print` render saved days,
+dates, stops, notes, and the **Last refreshed** timestamp without prefetching OpenStreetMap tiles
+or queuing edits. Downloads can be refreshed or removed individually and are cleared automatically
+when you sign out, expire (`401`), or sign in as another account.
 
 ## Database migrations and catalog
 
@@ -427,3 +436,4 @@ trippilot/
 - **Phase 11** — revocable trip links and printable itineraries ✅
 - **Phase 12** — saved account-scoped Travel Buddy conversations ✅
 - **Phase 14** — OpenRouteService road routes and travel estimates ✅
+- **Phase 16** — read-only offline itinerary access on device ✅

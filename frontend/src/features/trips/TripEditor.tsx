@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router'
 import { signInFor } from '@/features/auth/signInNavigation'
 import { withDestinationState } from '@/features/destinations/search'
 import type { TripDetail } from '@/types/trips'
+import { formatDateRange, formatDayDate } from '@/utils/tripDates'
 import {
   btnNav,
   catalogHeader,
@@ -18,7 +19,9 @@ import {
   tripSelect,
 } from '@/utils/ui'
 
+import { removeOfflineTrip } from './offlineTripsStorage'
 import { TripDestinationPicker } from './TripDestinationPicker'
+import { TripOfflineControl } from './TripOfflineControl'
 import { TripRouteMap } from './TripRouteMap'
 import { TripSharing } from './TripSharing'
 import { useDeleteTripMutation, useUpdateTripMutation } from './tripsApi'
@@ -114,8 +117,14 @@ export function TripEditor({ trip, username, state, refreshing }: {
     if (pending) return
     updateState.reset()
     const result = await removeTrip(key)
-    if ('data' in result) await navigate(tripsUrl, { replace: true })
+    if ('data' in result) {
+      await removeOfflineTrip(trip.id, username)
+      await navigate(tripsUrl, { replace: true })
+    }
   }
+
+  const dateRange = formatDateRange(trip.start_date, trip.day_count)
+  const activeDayDate = formatDayDate(trip.start_date, activeDay)
 
   return (
     <>
@@ -125,7 +134,10 @@ export function TripEditor({ trip, username, state, refreshing }: {
             <ArrowLeft className="transition-transform duration-200 group-hover:-translate-x-0.5" size={17} aria-hidden="true" /> All trips
           </Link>
           <h1 className="wrap-anywhere">{trip.title}</h1>
-          <p className="mt-2 text-muted">{trip.day_count} {trip.day_count === 1 ? 'day' : 'days'} · {trip.stop_count} {trip.stop_count === 1 ? 'stop' : 'stops'}</p>
+          <p className="mt-2 text-muted">
+            {trip.day_count} {trip.day_count === 1 ? 'day' : 'days'} · {trip.stop_count} {trip.stop_count === 1 ? 'stop' : 'stops'}
+            {dateRange ? ` · ${dateRange}` : ''}
+          </p>
           <div className="mt-[0.7rem] flex flex-wrap items-center gap-x-4 gap-y-[0.4rem]">
             <a className={textLink} href="#trip-sharing"><Link2 size={17} aria-hidden="true" /> Share trip</a>
             <Link className={textLink} to={withDestinationState(`/trips/${trip.id}/print`, state)}>
@@ -169,7 +181,10 @@ export function TripEditor({ trip, username, state, refreshing }: {
                 </button>
               </div>
               <div className={sectionHeading}>
-                <h2 id="trip-day-title" ref={dayHeading} tabIndex={-1}>Day {activeDay + 1}</h2>
+                <h2 id="trip-day-title" ref={dayHeading} tabIndex={-1}>
+                  Day {activeDay + 1}
+                  {activeDayDate ? <span className="ms-2 text-base font-medium text-muted">· {activeDayDate}</span> : null}
+                </h2>
                 {pending && <span role="status">Updating trip…</span>}
               </div>
               {stops.length ? (
@@ -261,6 +276,7 @@ export function TripEditor({ trip, username, state, refreshing }: {
               add={addStop}
             />
             <TripSharing id={trip.id} username={username} />
+            <TripOfflineControl trip={trip} username={username} disabled={pending} />
             <section className={`${tripPanel} block`} aria-labelledby="trip-settings">
               <h2 className="flex items-center gap-[0.45rem] text-[1.5rem]" id="trip-settings">
                 <CalendarDays className="shrink-0 text-brand-700" size={20} aria-hidden="true" /> Trip settings
