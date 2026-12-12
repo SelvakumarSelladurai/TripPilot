@@ -142,7 +142,7 @@ only to the backend. TripPilot logs fallback reasons without the key, question, 
 Open `/login` to sign in or follow **Create an account**. When signed in, use **Sign out** next
 to **AI Travel Buddy** or on the account page to open the sign-out confirmation.
 Usernames are case-insensitive and use 3–32 ASCII letters, digits, or underscores. New
-passwords require at least 15 characters.
+passwords require at least 8 characters.
 The homepage sends signed-out visitors to `/login`. Use **Continue as a guest** to open the
 public destination catalog. Sign-in, registration, and sign-out use a standalone layout.
 
