@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowLeft, ArrowUp, CalendarDays, Clock, Link2, LogOut, MapPin, Plus, Printer, Shield, Trash2, UserPlus } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, CalendarDays, Clock, Link2, LogOut, MapPin, Plus, Printer, Search, Shield, Trash2, UserPlus } from 'lucide-react'
 import { useRef, useState, type SubmitEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 
@@ -7,6 +7,7 @@ import { withDestinationState } from '@/features/destinations/search'
 import type { TripChecklistItem, TripDetail, TripStopInput } from '@/types/trips'
 import { formatDateRange, formatDayDate, formatPlannedTime } from '@/utils/tripDates'
 import {
+  btnForest,
   btnNav,
   catalogHeader,
   catalogResults,
@@ -21,7 +22,7 @@ import {
 
 import { TripChecklist } from './TripChecklist'
 import { TripCollaborators } from './TripCollaborators'
-import { TripDestinationPicker } from './TripDestinationPicker'
+import { TripDestinationPicker, type TripDestinationPickerHandle } from './TripDestinationPicker'
 import { TripOfflineControl } from './TripOfflineControl'
 import { TripRouteMap } from './TripRouteMap'
 import { TripSharing } from './TripSharing'
@@ -106,6 +107,7 @@ export function TripEditor({ trip, username, state, refreshing }: {
   const [editingKey, setEditingKey] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const dayHeading = useRef<HTMLHeadingElement>(null)
+  const pickerRef = useRef<TripDestinationPickerHandle>(null)
   const navigate = useNavigate()
   const [update, updateState] = useUpdateTripMutation()
   const [removeTrip, deleteState] = useDeleteTripMutation()
@@ -331,6 +333,9 @@ export function TripEditor({ trip, username, state, refreshing }: {
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <h2 id="trip-day-title" ref={dayHeading} tabIndex={-1}>Day {activeDay + 1}</h2>
                   {activeDayDate && <span className="text-[1rem] font-medium text-muted">{activeDayDate}</span>}
+                  <span className="text-sm font-medium text-muted">
+                    {stops.length} {stops.length === 1 ? 'stop' : 'stops'}
+                  </span>
                 </div>
                 {pending && <span role="status">Updating trip…</span>}
               </div>
@@ -446,8 +451,21 @@ export function TripEditor({ trip, username, state, refreshing }: {
                   })}
                 </ol>
               ) : (
-                <div className="mt-4 flex items-center gap-[0.6rem] rounded-panel border border-rule bg-sand p-[1.2rem] text-muted [&>svg]:shrink-0 [&>svg]:text-brand-700">
-                  <MapPin size={22} aria-hidden="true" /><p>No stops planned for this day.</p>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-panel border border-rule bg-sand p-[1.2rem] text-muted">
+                  <div className="flex items-center gap-[0.6rem] [&>svg]:shrink-0 [&>svg]:text-brand-700">
+                    <MapPin size={22} aria-hidden="true" />
+                    <p>No stops planned for this day.</p>
+                  </div>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      className={btnForest}
+                      disabled={pending}
+                      onClick={() => pickerRef.current?.focusSearch()}
+                    >
+                      <Search size={16} aria-hidden="true" /> Add your first destination
+                    </button>
+                  )}
                 </div>
               )}
             </section>
@@ -470,6 +488,7 @@ export function TripEditor({ trip, username, state, refreshing }: {
             <TripOfflineControl trip={trip} username={username} disabled={pending} />
             {canEdit && (
               <TripDestinationPicker
+                ref={pickerRef}
                 username={username}
                 state={state}
                 day={activeDay + 1}

@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 from pydantic import AfterValidator
 
 from app.api.deps import DatabaseDep
-from app.core.regions import DEFAULT_STATE, REGIONS, validate_state
+from app.core.regions import ALL_STATES, DEFAULT_STATE, REGIONS, validate_state_filter
 from app.schemas.destinations import (
     SLUG_MAX_LENGTH,
     SLUG_PATTERN,
@@ -38,10 +38,13 @@ DestinationSlug = Annotated[
         pattern=SLUG_PATTERN, max_length=SLUG_MAX_LENGTH, description="Canonical destination slug."
     ),
 ]
-StateSlug = Annotated[
+StateFilter = Annotated[
     str,
-    Query(max_length=SLUG_MAX_LENGTH, description="State or union territory slug."),
-    AfterValidator(validate_state),
+    Query(
+        max_length=SLUG_MAX_LENGTH,
+        description="State or union territory slug, or 'all' to search across all regions.",
+    ),
+    AfterValidator(validate_state_filter),
 ]
 
 
@@ -57,13 +60,14 @@ def catalog_unavailable(
 @router.get(
     "",
     summary="List or search destinations",
-    description="Returns destinations in English-name order. A search with no matches returns "
-    "an empty list.",
+    description="Returns destinations in English-name order. Defaults to Tamil Nadu; pass "
+    "state=all to list or search across all Indian states and union territories. A search with "
+    "no matches returns an empty list.",
 )
 def list_destinations(
-    db: DatabaseDep, q: SearchTerm | None = None, state: StateSlug = DEFAULT_STATE
+    db: DatabaseDep, q: SearchTerm | None = None, state: StateFilter = DEFAULT_STATE
 ) -> list[DestinationResponse]:
-    return service.list_destinations(db, query=q, state=state)
+    return service.list_destinations(db, query=q, state=None if state == ALL_STATES else state)
 
 
 @router.get("/states", summary="List Indian states and union territories")

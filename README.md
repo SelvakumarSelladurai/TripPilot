@@ -63,6 +63,7 @@ docker compose down                   # stop (add -v to also delete the database
 | `GET /api/destinations` | Tamil Nadu destinations in English-name order |
 | `GET /api/destinations?q=Kovai` | Matching destinations, or `[]` when there are no matches |
 | `GET /api/destinations?state=kerala&q=Alleppey` | Alias search scoped to Kerala |
+| `GET /api/destinations?state=all&q=Alleppey` | Nationwide search across all supported states and territories |
 | `GET /api/destinations/states` | All 28 states and 8 union territories |
 | `GET /api/destinations/coimbatore` | One destination across all regions by canonical slug, or HTTP 404 |
 
@@ -180,8 +181,9 @@ All three endpoints require a valid session. Saving and removing require
 ## Trip Planner
 
 Open **Trips** to create a private itinerary. Set an optional start date to display calendar dates
-beside each day, pick a day and add a saved destination, or use **Add to trip** from a saved card
-or destination guide. Attach an optional planned time and personal note to each stop — both move with
+beside each day, pick a day and search across all Indian destinations (or filter by state/territory)
+under **Search destinations**, add from **Saved destinations**, or use **Add to trip** from a saved
+card or destination guide. Attach an optional planned time and personal note to each stop — both move with
 the stop when you reorder it or move it to another day. Use the **Trip checklist** to track packing
 and pre-trip items alongside your itinerary. Reorder stops, move them between days, and add days
 as the plan grows. Trip plans are stored in PostgreSQL and use canonical catalog destinations across
@@ -471,3 +473,4 @@ trippilot/
 - **Phase 15** — collaborative trip planning with invitations, roles, and revocation ✅
 - **Phase 16** — read-only offline itinerary access on device ✅
 - **Phase 17** — shared offline itineraries and access checks on reconnect ✅
+- **Phase 18** — in-trip destination search and quick add ✅
