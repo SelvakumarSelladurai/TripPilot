@@ -9,6 +9,7 @@ from app.schemas.transport import TransportSettings, TransportUpdate
 from app.schemas.trips import (
     CollaboratorInvite,
     CollaboratorRoleUpdate,
+    ScheduledTripStop,
     TripChecklistItem,
     TripCollaborator,
     TripCreate,
@@ -41,6 +42,7 @@ def create_trip(
         trip.title,
         days,
         start_date=trip.start_date,
+        day_start_times=trip.day_start_times or (),
         checklist=checklist,
     )
     if trip_id is None:
@@ -57,12 +59,17 @@ def create_trip(
 
 
 def _itinerary_fields(
-    row: DictRow, *, include_notes: bool = True, include_checklist: bool = True
+    row: DictRow,
+    *,
+    include_notes: bool = True,
+    include_checklist: bool = True,
+    private: bool = False,
 ) -> dict:
     days: list[list[TripStop]] = [[] for _ in range(row["day_count"])]
+    stop_schema = ScheduledTripStop if private else TripStop
     for stop in row["stops"]:
         payload = stop if include_notes else {**stop, "note": None}
-        days[stop["day"] - 1].append(TripStop.model_validate(payload))
+        days[stop["day"] - 1].append(stop_schema.model_validate(payload))
     checklist = (
         [TripChecklistItem.model_validate(item) for item in row["checklist"]]
         if include_checklist
@@ -88,7 +95,8 @@ def get_trip(db: Database, account_id: int, trip_id: UUID) -> TripDetail | None:
 def _trip_detail(row: DictRow) -> TripDetail:
     return TripDetail.model_validate(
         {
-            **_itinerary_fields(row, include_notes=True, include_checklist=True),
+            **_itinerary_fields(row, private=True),
+            "day_start_times": row["day_start_times"],
             "id": row["id"],
             "revision": row["revision"],
             "access_role": row["access_role"],
@@ -167,6 +175,7 @@ def update_trip(
         days=trip.days,
         update_start_date="start_date" in trip.model_fields_set,
         start_date=trip.start_date,
+        day_start_times=trip.day_start_times,
         checklist=trip.checklist if "checklist" in trip.model_fields_set else None,
     )
 

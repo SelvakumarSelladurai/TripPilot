@@ -103,7 +103,7 @@ test('keeps personal stop notes and checklists private unless owner opts in to s
 
   await page.getByRole('link', { name: 'Print view' }).click()
   await expect(page.getByText('25 Dec 2026')).toBeVisible()
-  await expect(page.getByText('10:00 AM')).toBeVisible()
+  await expect(page.getByText('10:00 AM', { exact: true })).toBeVisible()
   await expect(page.getByText('Secret locker code 4421')).toBeVisible()
   await expect(page.getByText('Carry ID proof')).toBeVisible()
   await page.getByRole('link', { name: 'Back to trip' }).click()
@@ -118,7 +118,7 @@ test('keeps personal stop notes and checklists private unless owner opts in to s
     await guest.goto(url)
     await expect(guest.getByRole('heading', { name: 'Private details trip' })).toBeVisible()
     await expect(guest.getByText('25 Dec 2026')).toBeVisible()
-    await expect(guest.getByText('10:00 AM')).toBeVisible()
+    await expect(guest.getByText('10:00 AM', { exact: true })).toBeVisible()
     await expect(guest.getByText('Secret locker code 4421')).toHaveCount(0)
     await expect(guest.getByText('Carry ID proof')).toHaveCount(0)
 

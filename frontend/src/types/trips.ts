@@ -1,4 +1,4 @@
-import type { FuelType, JourneyTotals } from './transport'
+import type { FuelType, JourneyTotals, ScheduleLeg } from './transport'
 
 interface TripOverview {
   title: string
@@ -23,12 +23,14 @@ export interface TripStop {
   state: string
   planned_time?: string | null
   note?: string | null
+  visit_duration_minutes?: number | null
 }
 
 export interface TripStopInput {
   slug: string
   planned_time?: string | null
   note?: string | null
+  visit_duration_minutes?: number | null
 }
 
 export interface TripChecklistItem {
@@ -44,6 +46,7 @@ export interface TripItinerary extends TripOverview {
 export interface TripDetail extends TripSummary, TripItinerary {
   checklist: TripChecklistItem[]
   revision: number
+  day_start_times?: (string | null)[]
 }
 
 export interface OfflineTripSnapshot {
@@ -51,7 +54,7 @@ export interface OfflineTripSnapshot {
   username: string
   refreshedAt: string
   trip: TripDetail
-  journey?: { totals: JourneyTotals; fuel: FuelType }
+  journey?: { totals: JourneyTotals; fuel: FuelType; scheduleLegs?: ScheduleLeg[] }
 }
 
 export interface TripShare {
@@ -70,6 +73,7 @@ export interface TripCreate {
   day_count: number
   days?: (string | TripStopInput)[][]
   start_date?: string | null
+  day_start_times?: (string | null)[]
   checklist?: TripChecklistItem[]
 }
 
@@ -78,6 +82,7 @@ export interface TripUpdate {
   revision: number
   days: (string | TripStopInput)[][]
   start_date?: string | null
+  day_start_times?: (string | null)[]
   checklist?: TripChecklistItem[]
 }
 

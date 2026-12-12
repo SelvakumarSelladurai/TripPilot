@@ -11,6 +11,8 @@ import {
 } from '@/utils/tripDates'
 import { btnNav, catalogHeader, catalogResults, pageContainer, textLink, tripNotice, tripPanel } from '@/utils/ui'
 
+import { DaySchedule } from './DaySchedule'
+import { hasDaySchedule } from './calculateSchedule'
 import { JourneySummary } from './JourneySummary'
 
 function formatRegionSlug(slug: string): string {
@@ -139,6 +141,11 @@ export function OfflineTripView({
                   <p className="mt-3 flex items-center gap-2 text-sm text-muted">
                     <MapPin size={18} aria-hidden="true" /> No stops planned for this day.
                   </p>
+                )}
+                {hasDaySchedule(trip, dayIndex) && (
+                  <div className="mt-4 border-t border-rule">
+                    <DaySchedule trip={trip} day={dayIndex} legs={snapshot.journey?.scheduleLegs} />
+                  </div>
                 )}
               </section>
             )

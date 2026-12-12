@@ -9,7 +9,7 @@ from pydantic import SecretStr
 
 from app.core.config import Settings
 from app.db.seed import load_catalog
-from app.schemas.trips import TripDetail, TripStop
+from app.schemas.trips import ScheduledTripStop, TripDetail
 from app.services import routing
 
 
@@ -22,7 +22,7 @@ def _trip(
     days: list[list[tuple[str, str, str]]], *, title: str = "Secret Trip Title"
 ) -> TripDetail:
     stop_days = [
-        [TripStop(slug=slug, name_en=name, state=state) for slug, name, state in day]
+        [ScheduledTripStop(slug=slug, name_en=name, state=state) for slug, name, state in day]
         for day in days
     ]
     return TripDetail(

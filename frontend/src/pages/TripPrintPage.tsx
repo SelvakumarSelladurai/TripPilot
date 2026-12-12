@@ -2,8 +2,9 @@ import { WifiOff } from 'lucide-react'
 import { Link, useLoaderData, useLocation, useParams, useRevalidator } from 'react-router'
 
 import { ItineraryView } from '@/features/trips/ItineraryView'
+import { hasDaySchedule } from '@/features/trips/calculateSchedule'
 import { TripFailure } from '@/features/trips/TripFeedback'
-import { useGetTripQuery } from '@/features/trips/tripsApi'
+import { useGetTripQuery, useGetTripRouteQuery } from '@/features/trips/tripsApi'
 import { useDisconnected, useOfflineSnapshot } from '@/features/trips/useOfflineSnapshot'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import type { Account } from '@/types/auth'
@@ -20,6 +21,12 @@ export function TripPrintPage() {
 
   const status = error && 'status' in error ? error.status : undefined
   const networkUnavailable = disconnected || (isError && status === 'network')
+  const timed = trip?.days.some((_, index) => hasDaySchedule(trip, index))
+  const route = useGetTripRouteQuery({ username, id, revision: trip?.revision ?? 0 }, {
+    skip: networkUnavailable || isError || !trip || !timed || trip.stop_count < 2,
+  })
+  const scheduleLegs = route.currentData?.revision === trip?.revision && !route.isError
+    ? route.currentData?.legs : undefined
   const activeTrip = networkUnavailable ? snapshot?.trip : isError ? undefined : trip
   usePageTitle(activeTrip ? `Print ${activeTrip.title}` : 'Print trip')
 
@@ -29,7 +36,8 @@ export function TripPrintPage() {
   }
 
   if (trip && !networkUnavailable && !isError) {
-    return <ItineraryView trip={trip} backTo={`/trips/${trip.id}${search}`} />
+    return <ItineraryView trip={trip} backTo={`/trips/${trip.id}${search}`}
+      scheduleLegs={scheduleLegs ?? []} loadingSchedule={route.isFetching && !scheduleLegs} />
   }
 
   if (networkUnavailable) {
@@ -43,6 +51,7 @@ export function TripPrintPage() {
           backTo={`/trips/${snapshot.id}${search}`}
           offlineRefreshedAt={snapshot.refreshedAt}
           journey={snapshot.journey}
+          scheduleLegs={snapshot.journey?.scheduleLegs ?? []}
         />
       )
     }

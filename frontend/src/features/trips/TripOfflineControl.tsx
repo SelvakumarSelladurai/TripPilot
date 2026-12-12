@@ -43,7 +43,13 @@ export function TripOfflineControl({
         throw new Error('Trip access changed')
       }
       if (route.data?.revision === latest.revision && route.data.summary && route.data.transport) {
-        journey = { totals: route.data.summary, fuel: route.data.transport.fuel_type }
+        journey = {
+          totals: route.data.summary,
+          fuel: route.data.transport.fuel_type,
+          scheduleLegs: route.data.legs.map(({ from_day, from_slug, to_day, to_slug, duration_seconds, duration_source }) => ({
+            from_day, from_slug, to_day, to_slug, duration_seconds, duration_source,
+          })),
+        }
       }
       await saveOfflineTrip(username, latest, journey)
     } catch {

@@ -21,6 +21,9 @@ TripTitle = Annotated[
     StringConstraints(strip_whitespace=True, min_length=1, max_length=80, pattern=r"^[^\x00]+$"),
 ]
 Slug = Annotated[str, StringConstraints(pattern=SLUG_PATTERN, max_length=SLUG_MAX_LENGTH)]
+DayStartTime = Annotated[str, StringConstraints(pattern=r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")]
+DayStartTimes = Annotated[list[DayStartTime | None], Field(max_length=30)]
+VisitDuration = Annotated[int, Field(strict=True, ge=0, le=1440)]
 PlannedTime = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=40, pattern=r"^[^\x00]+$"),
@@ -67,6 +70,7 @@ class TripStopInput(BaseModel):
     slug: Slug
     planned_time: PlannedTime | None = None
     note: StopNote | None = None
+    visit_duration_minutes: VisitDuration | None = None
 
     @field_validator("planned_time", "note", mode="before")
     @classmethod
@@ -110,12 +114,15 @@ class TripCreate(BaseModel):
     day_count: int = Field(default=1, ge=1, le=30)
     days: TripDays | None = None
     start_date: TripDate | None = None
+    day_start_times: DayStartTimes | None = None
     checklist: TripChecklist | None = None
 
     @model_validator(mode="after")
     def match_day_count(self) -> "TripCreate":
         if self.days is not None and len(self.days) != self.day_count:
             raise ValueError("The number of days must match day_count")
+        if self.day_start_times is not None and len(self.day_start_times) != self.day_count:
+            raise ValueError("Day start times must match the number of days")
         return self
 
 
@@ -126,12 +133,15 @@ class TripUpdate(BaseModel):
     revision: int = Field(ge=1)
     days: TripDays
     start_date: TripDate | None = None
+    day_start_times: DayStartTimes | None = None
     checklist: TripChecklist | None = None
 
     @model_validator(mode="after")
     def reject_null_checklist(self) -> "TripUpdate":
         if "checklist" in self.model_fields_set and self.checklist is None:
             raise ValueError("Checklist cannot be null")
+        if self.day_start_times is not None and len(self.day_start_times) != len(self.days):
+            raise ValueError("Day start times must match the number of days")
         return self
 
 
@@ -161,7 +171,13 @@ class TripItinerary(TripOverview):
     checklist: list[TripChecklistItem] | None = None
 
 
+class ScheduledTripStop(TripStop):
+    visit_duration_minutes: VisitDuration | None = None
+
+
 class TripDetail(TripSummary, TripItinerary):
+    days: list[list[ScheduledTripStop]]
+    day_start_times: DayStartTimes = Field(default_factory=list)
     checklist: list[TripChecklistItem] = Field(default_factory=list)
     revision: int
 

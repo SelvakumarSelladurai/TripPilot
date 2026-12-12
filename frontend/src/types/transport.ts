@@ -34,6 +34,8 @@ export interface JourneyLeg extends TripRouteLeg {
   fare_cost?: string | null
 }
 
+export type ScheduleLeg = LegIdentity & Pick<JourneyLeg, 'duration_seconds' | 'duration_source'>
+
 export interface JourneyTotals {
   segment_count: number
   distance_meters: number | null

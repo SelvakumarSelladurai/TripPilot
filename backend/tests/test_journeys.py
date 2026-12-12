@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from app.core.config import Settings
 from app.schemas.transport import LegOverride, TransportSettings
-from app.schemas.trips import TripDetail, TripStop
+from app.schemas.trips import ScheduledTripStop, TripDetail
 from app.services.journeys import compute_journey, straight_line_meters
 
 
@@ -20,7 +20,10 @@ def trip_with(*days: list[str]) -> TripDetail:
         revision=1,
         owner_username="traveler",
         days=[
-            [TripStop(slug=slug, name_en=slug.capitalize(), state="tamil-nadu") for slug in day]
+            [
+                ScheduledTripStop(slug=slug, name_en=slug.capitalize(), state="tamil-nadu")
+                for slug in day
+            ]
             for day in days
         ],
     )

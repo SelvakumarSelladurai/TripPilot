@@ -2,7 +2,8 @@ import { ArrowLeft, CheckSquare, Clock, Printer, Square, WifiOff } from 'lucide-
 import { Link } from 'react-router'
 
 import { BrandLogo } from '@/components/BrandLogo'
-import type { OfflineTripSnapshot, TripItinerary } from '@/types/trips'
+import type { ScheduleLeg } from '@/types/transport'
+import type { OfflineTripSnapshot, TripDetail, TripItinerary } from '@/types/trips'
 import {
   formatDateRange,
   formatDayDate,
@@ -11,6 +12,8 @@ import {
 } from '@/utils/tripDates'
 import { btnNav, cardHover, pageContainer, textLink, tripNotice } from '@/utils/ui'
 
+import { DaySchedule } from './DaySchedule'
+import { hasDaySchedule } from './calculateSchedule'
 import { JourneySummary } from './JourneySummary'
 
 export function ItineraryView({
@@ -18,11 +21,15 @@ export function ItineraryView({
   backTo,
   offlineRefreshedAt,
   journey,
+  scheduleLegs,
+  loadingSchedule = false,
 }: {
-  trip: TripItinerary
+  trip: TripItinerary & Pick<TripDetail, 'day_start_times'>
   backTo?: string
   offlineRefreshedAt?: string
   journey?: OfflineTripSnapshot['journey']
+  scheduleLegs?: readonly ScheduleLeg[]
+  loadingSchedule?: boolean
 }) {
   const dateRange = formatDateRange(trip.start_date, trip.day_count)
 
@@ -36,7 +43,7 @@ export function ItineraryView({
           ) : (
             <Link className={textLink} to="/destinations">Browse destination guides</Link>
           )}
-          <button className={btnNav} type="button" onClick={() => window.print()}>
+          <button className={btnNav} type="button" disabled={loadingSchedule} onClick={() => window.print()}>
             <Printer size={17} aria-hidden="true" /> Print itinerary
           </button>
         </div>
@@ -47,6 +54,7 @@ export function ItineraryView({
           {trip.day_count} {trip.day_count === 1 ? 'day' : 'days'}
           {dateRange ? ` (${dateRange})` : ''} · {trip.stop_count} {trip.stop_count === 1 ? 'stop' : 'stops'}
         </p>
+        {loadingSchedule && <p className="mt-2 text-sm text-muted print:hidden" role="status">Loading travel times…</p>}
         {offlineRefreshedAt ? (
           <div className={`${tripNotice} mt-4 mb-0 print:hidden`} role="status">
             <WifiOff size={18} aria-hidden="true" />
@@ -98,6 +106,11 @@ export function ItineraryView({
                   })}
                 </ol>
               ) : <p className="mt-2 text-muted print:text-[#202020]">No stops planned for this day.</p>}
+              {scheduleLegs !== undefined && hasDaySchedule(trip, index) && (
+                <div className="mt-3 border-t border-rule">
+                  <DaySchedule trip={trip} day={index} legs={scheduleLegs} />
+                </div>
+              )}
             </section>
           )
         })}

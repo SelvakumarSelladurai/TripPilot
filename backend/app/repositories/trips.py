@@ -70,13 +70,17 @@ def _insert_stops(
     trip_id: UUID,
     days: Sequence[Sequence[TripStopInput]],
     destinations: dict[str, int],
+    existing_durations: dict[tuple[int, int], int] | None = None,
 ) -> None:
     if destinations:
+        durations = existing_durations or {}
         with conn.cursor() as cursor:
             cursor.executemany(
                 """
-                INSERT INTO trip_stops (trip_id, destination_id, day, position, planned_time, note)
-                VALUES (%s, %s, %s, %s, %s, %s)
+                INSERT INTO trip_stops
+                    (trip_id, destination_id, day, position, planned_time, note,
+                     visit_duration_minutes)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
                 """,
                 (
                     (
@@ -86,10 +90,26 @@ def _insert_stops(
                         position,
                         stop.planned_time,
                         stop.note,
+                        stop.visit_duration_minutes
+                        if "visit_duration_minutes" in stop.model_fields_set
+                        else durations.get((day, destinations[stop.slug])),
                     )
                     for day, stops in enumerate(days, 1)
                     for position, stop in enumerate(stops, 1)
                 ),
+            )
+
+
+def _insert_day_starts(conn: Connection, trip_id: UUID, start_times: Sequence[str | None]) -> None:
+    entries = [
+        (trip_id, day, start) for day, start in enumerate(start_times, 1) if start is not None
+    ]
+    if entries:
+        with conn.cursor() as cursor:
+            cursor.executemany(
+                "INSERT INTO trip_day_schedules (trip_id, day, start_time) "
+                "VALUES (%s, %s, %s::time)",
+                entries,
             )
 
 
@@ -117,6 +137,7 @@ def create_trip(
     days: Sequence[Sequence[TripStopInput]],
     *,
     start_date: date | None = None,
+    day_start_times: Sequence[str | None] = (),
     checklist: Sequence[TripChecklistItem] = (),
 ) -> UUID | None:
     trip_id = uuid4()
@@ -132,6 +153,7 @@ def create_trip(
             (trip_id, account_id, title, len(days), start_date),
         )
         _insert_stops(conn, trip_id, days, destinations)
+        _insert_day_starts(conn, trip_id, day_start_times)
         _insert_checklist(conn, trip_id, checklist)
     return trip_id
 
@@ -157,7 +179,8 @@ def _read_itinerary(
                                'name_en', d.name_en,
                                'state', d.state,
                                'planned_time', s.planned_time,
-                               'note', s.note
+                               'note', s.note,
+                               'visit_duration_minutes', s.visit_duration_minutes
                            ) ORDER BY s.day, s.position
                        )
                        FROM trip_stops AS s
@@ -203,6 +226,14 @@ def get_trip(
         select_extra=sql.SQL(
             ", CASE WHEN t.account_id = %s THEN 'owner' ELSE tc.role END AS access_role"
             ", owner.username AS owner_username"
+            """
+            , ARRAY(
+                SELECT to_char(s.start_time, 'HH24:MI')
+                FROM generate_series(1, t.day_count) AS d(day)
+                LEFT JOIN trip_day_schedules AS s ON s.trip_id = t.id AND s.day = d.day
+                ORDER BY d.day
+            ) AS day_start_times
+            """
         )
         + transport,
         joins=sql.SQL(
@@ -327,6 +358,7 @@ def replace_trip(
     days: Sequence[Sequence[TripStopInput]],
     update_start_date: bool = False,
     start_date: date | None = None,
+    day_start_times: Sequence[str | None] | None = None,
     checklist: Sequence[TripChecklistItem] | None = None,
 ) -> UpdateResult:
     with db.connection() as conn:
@@ -356,8 +388,26 @@ def replace_trip(
             """,
             (title, len(days), next_start_date, trip_id),
         )
+        durations = {
+            (day, destination_id): minutes
+            for day, destination_id, minutes in conn.execute(
+                """
+                SELECT day, destination_id, visit_duration_minutes
+                FROM trip_stops WHERE trip_id = %s AND visit_duration_minutes IS NOT NULL
+                """,
+                (trip_id,),
+            )
+        }
         conn.execute("DELETE FROM trip_stops WHERE trip_id = %s", (trip_id,))
-        _insert_stops(conn, trip_id, days, destinations)
+        _insert_stops(conn, trip_id, days, destinations, durations)
+        if day_start_times is not None:
+            conn.execute("DELETE FROM trip_day_schedules WHERE trip_id = %s", (trip_id,))
+            _insert_day_starts(conn, trip_id, day_start_times)
+        else:
+            conn.execute(
+                "DELETE FROM trip_day_schedules WHERE trip_id = %s AND day > %s",
+                (trip_id, len(days)),
+            )
         conn.execute(
             """
             DELETE FROM trip_transport_legs AS leg WHERE leg.trip_id = %s

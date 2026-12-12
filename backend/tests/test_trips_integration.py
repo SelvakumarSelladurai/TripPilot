@@ -219,6 +219,7 @@ def test_persists_trip_dates_stop_details_across_moves_and_checklists(
                     "state": "tamil-nadu",
                     "planned_time": "09:30",
                     "note": "Botanical garden",
+                    "visit_duration_minutes": None,
                 }
             ],
         ]
@@ -764,3 +765,66 @@ def test_transport_settings_permissions_revision_and_leg_cleanup(
             ).fetchone() == (0,)
     finally:
         owner.cookies.clear()
+
+
+def test_private_day_schedules_validate_and_survive_legacy_updates(
+    catalog_client: TestClient, catalog_settings: Settings
+) -> None:
+    client = catalog_client
+    sign_in(client, "schedule_owner")
+    try:
+        itinerary = {
+            "title": "Morning trip",
+            "day_count": 2,
+            "days": [[{"slug": "ooty", "visit_duration_minutes": 90}], ["coimbatore"]],
+            "day_start_times": ["08:00", "06:30"],
+        }
+        for invalid in (["08:00"], ["24:00", None], ["08:00:30", None]):
+            response = client.post(
+                TRIPS, json={**itinerary, "day_start_times": invalid}, headers=HEADERS
+            )
+            assert response.status_code == 422
+        assert (
+            client.post(
+                TRIPS,
+                json={**itinerary, "days": [[{"slug": "ooty", "visit_duration_minutes": -1}], []]},
+                headers=HEADERS,
+            ).status_code
+            == 422
+        )
+        created = client.post(TRIPS, json=itinerary, headers=HEADERS)
+        assert created.status_code == 201
+        path = f"{TRIPS}/{created.json()['id']}"
+        detail = client.get(path).json()
+        assert detail["day_start_times"] == ["08:00", "06:30"]
+        assert detail["days"][0][0]["visit_duration_minutes"] == 90
+        assert detail["days"][1][0]["visit_duration_minutes"] is None
+
+        legacy_edit = {"title": "Morning trip", "revision": detail["revision"], "days": [["ooty"]]}
+        assert client.put(path, json=legacy_edit, headers=HEADERS).status_code == 204
+        saved = client.get(path).json()
+        assert saved["day_start_times"] == ["08:00"]
+        assert saved["days"][0][0]["visit_duration_minutes"] == 90
+        assert client.put(path, json=legacy_edit, headers=HEADERS).status_code == 409
+
+        token = client.put(f"{path}/share", json={"share_notes": True}, headers=HEADERS).json()[
+            "token"
+        ]
+        with TestClient(create_app(catalog_settings)) as guest:
+            public_plan = guest.post("/api/shared-trips/resolve", json={"token": token}).json()
+            assert "day_start_times" not in public_plan
+            assert "visit_duration_minutes" not in public_plan["days"][0][0]
+
+        explicit_clear = {
+            **legacy_edit,
+            "revision": saved["revision"],
+            "days": [[{"slug": "ooty", "visit_duration_minutes": None}]],
+            "day_start_times": [None],
+        }
+        assert client.put(path, json=explicit_clear, headers=HEADERS).status_code == 204
+        updated = client.get(path).json()
+        assert updated["day_start_times"] == [None]
+        assert updated["days"][0][0]["visit_duration_minutes"] is None
+        assert client.delete(path, headers=HEADERS).status_code == 204
+    finally:
+        client.cookies.clear()

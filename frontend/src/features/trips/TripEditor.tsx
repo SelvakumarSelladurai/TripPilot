@@ -20,25 +20,30 @@ import {
   tripSelect,
 } from '@/utils/ui'
 
+import { DaySchedule } from './DaySchedule'
+import { hasDaySchedule } from './calculateSchedule'
+import { formatDuration } from './journeyPresentation'
 import { TripChecklist } from './TripChecklist'
 import { TripCollaborators } from './TripCollaborators'
 import { TripDestinationPicker, type TripDestinationPickerHandle } from './TripDestinationPicker'
 import { TripOfflineControl } from './TripOfflineControl'
 import { TripRouteMap } from './TripRouteMap'
 import { TripSharing } from './TripSharing'
-import { useDeleteTripMutation, useLeaveOrDeclineTripMutation, useUpdateTripMutation } from './tripsApi'
+import { useDeleteTripMutation, useGetTripRouteQuery, useLeaveOrDeclineTripMutation, useUpdateTripMutation } from './tripsApi'
 
 function StopDetailsForm({
   initialTime,
   initialNote,
+  initialVisitDuration,
   pending,
   onSave,
   onCancel,
 }: {
   initialTime: string | null | undefined
   initialNote: string | null | undefined
+  initialVisitDuration: number | null | undefined
   pending: boolean
-  onSave: (planned_time: string | null, note: string | null) => Promise<void>
+  onSave: (planned_time: string | null, note: string | null, visitDuration: number | null) => Promise<void>
   onCancel: () => void
 }) {
   const [plannedTime, setPlannedTime] = useState(initialTime ?? '')
@@ -48,7 +53,8 @@ function StopDetailsForm({
     event.preventDefault()
     const cleanTime = plannedTime.trim() || null
     const cleanNote = note.trim() || null
-    await onSave(cleanTime, cleanNote)
+    const duration = new FormData(event.currentTarget).get('visit_duration')
+    await onSave(cleanTime, cleanNote, duration === '' || duration === null ? null : Number(duration))
   }
 
   return (
@@ -77,6 +83,11 @@ function StopDetailsForm({
           </div>
         </label>
       </div>
+      <label className="grid gap-1 text-sm font-semibold">
+        Visit duration (minutes)
+        <input name="visit_duration" className={`${tripInput} w-40`} type="number" min={0} max={1440}
+          step={1} defaultValue={initialVisitDuration ?? ''} disabled={pending} />
+      </label>
       <label className="grid gap-1 text-sm font-semibold">
         Personal note (private unless shared)
         <textarea
@@ -122,6 +133,10 @@ export function TripEditor({ trip, username, state, refreshing }: {
   const stops = trip.days[activeDay] ?? []
   const pending = refreshing || updateState.isLoading || deleteState.isLoading || leaveState.isLoading
   const key = { username, id: trip.id }
+  const route = useGetTripRouteQuery({ ...key, revision: trip.revision }, { skip: trip.stop_count < 2 })
+  const scheduleLegs = !route.isError && route.currentData?.revision === trip.revision
+    ? route.currentData?.legs : undefined
+  const showSchedule = hasDaySchedule(trip, activeDay)
   const tripsUrl = withDestinationState('/trips', state)
   const error = leaveState.error ?? deleteState.error ?? updateState.error
   const status = error && 'status' in error ? error.status : undefined
@@ -135,10 +150,11 @@ export function TripEditor({ trip, username, state, refreshing }: {
   }, [confirmDayDeletion])
 
   function draft(): TripStopInput[][] {
-    return trip.days.map((places) => places.map(({ slug, planned_time, note }) => ({
+    return trip.days.map((places) => places.map(({ slug, planned_time, note, visit_duration_minutes }) => ({
       slug,
       planned_time: planned_time ?? null,
       note: note ?? null,
+      visit_duration_minutes: visit_duration_minutes ?? null,
     })))
   }
 
@@ -148,6 +164,7 @@ export function TripEditor({ trip, username, state, refreshing }: {
       title?: string
       start_date?: string | null
       checklist?: TripChecklistItem[]
+      dayStartTimes?: (string | null)[]
     },
   ) {
     if (pending || !canEdit) return false
@@ -161,6 +178,7 @@ export function TripEditor({ trip, username, state, refreshing }: {
         revision: trip.revision,
         start_date: options && 'start_date' in options ? options.start_date : (trip.start_date ?? null),
         checklist: options?.checklist ?? trip.checklist,
+        day_start_times: options?.dayStartTimes ?? days.map((_, index) => trip.day_start_times?.[index] ?? null),
       },
     })
     return 'data' in result
@@ -192,11 +210,22 @@ export function TripEditor({ trip, username, state, refreshing }: {
     if (await save([...draft(), []])) setDay(trip.days.length)
   }
 
+  async function saveDayStart(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const start = String(new FormData(event.currentTarget).get('day_start') ?? '') || null
+    const times = trip.days.map((_, index) => trip.day_start_times?.[index] ?? null)
+    if (start === times[activeDay]) return
+    times[activeDay] = start
+    await save(draft(), { dayStartTimes: times })
+  }
+
   async function deleteSelectedDay() {
     if (pending || !confirmDayDeletion) return
     const days = draft()
     days.splice(activeDay, 1)
-    if (await save(days)) {
+    const times = trip.days.map((_, index) => trip.day_start_times?.[index] ?? null)
+    times.splice(activeDay, 1)
+    if (await save(days, { dayStartTimes: times })) {
       setDay(Math.min(activeDay, days.length - 1))
       setDayDeletion(null)
       setEditingKey(null)
@@ -249,12 +278,14 @@ export function TripEditor({ trip, username, state, refreshing }: {
     }
   }
 
-  async function saveStopDetails(index: number, planned_time: string | null, note: string | null) {
+  async function saveStopDetails(
+    index: number, planned_time: string | null, note: string | null, visit_duration_minutes: number | null,
+  ) {
     const days = draft()
     const currentDay = days[activeDay]
     const stop = currentDay?.[index]
     if (!stop) return
-    currentDay[index] = { ...stop, planned_time, note }
+    currentDay[index] = { ...stop, planned_time, note, visit_duration_minutes }
     if (await save(days)) setEditingKey(null)
   }
 
@@ -391,7 +422,7 @@ export function TripEditor({ trip, username, state, refreshing }: {
               )}
               {stops.length ? (
                 <ol className="grid gap-[0.8rem]">
-                  {stops.map(({ slug, name_en, state: stopState, planned_time, note }, index) => {
+                  {stops.map(({ slug, name_en, state: stopState, planned_time, note, visit_duration_minutes }, index) => {
                     const stopKey = `${activeDay}:${slug}`
                     const isEditing = editingKey === stopKey
                     const formattedTime = formatPlannedTime(planned_time)
@@ -415,6 +446,9 @@ export function TripEditor({ trip, username, state, refreshing }: {
                             <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-brand-700">
                               <Clock size={14} aria-hidden="true" /> {formattedTime}
                             </p>
+                          )}
+                          {!isEditing && visit_duration_minutes != null && (
+                            <p className="mt-1 text-sm text-muted">Visit duration · {formatDuration(visit_duration_minutes * 60)}</p>
                           )}
                           {!isEditing && note && (
                             <p className="mt-1 whitespace-pre-line text-sm wrap-anywhere text-muted">{note}</p>
@@ -472,7 +506,7 @@ export function TripEditor({ trip, username, state, refreshing }: {
                                 onClick={() => setEditingKey(isEditing ? null : stopKey)}
                               >
                                 <Clock size={15} aria-hidden="true" />
-                                {planned_time || note ? 'Edit details' : 'Time & note'}
+                                {planned_time || note || visit_duration_minutes != null ? 'Edit details' : 'Time & note'}
                               </button>
                               <button
                                 className={`${btnNav} w-11 justify-center px-0`}
@@ -490,8 +524,9 @@ export function TripEditor({ trip, username, state, refreshing }: {
                               key={`${trip.revision}-${stopKey}`}
                               initialTime={planned_time}
                               initialNote={note}
+                              initialVisitDuration={visit_duration_minutes}
                               pending={pending}
-                              onSave={(nextTime, nextNote) => saveStopDetails(index, nextTime, nextNote)}
+                              onSave={(nextTime, nextNote, duration) => saveStopDetails(index, nextTime, nextNote, duration)}
                               onCancel={() => setEditingKey(null)}
                             />
                           )}
@@ -519,6 +554,33 @@ export function TripEditor({ trip, username, state, refreshing }: {
                 </div>
               )}
             </section>
+            {(canEdit || showSchedule) && (
+              <section className={`${tripPanel} mt-6 block`} aria-labelledby="day-schedule-title">
+                <h2 id="day-schedule-title" className="flex items-center gap-2 text-[1.5rem]">
+                  <Clock size={20} className="text-brand-700" aria-hidden="true" /> Day schedule
+                </h2>
+                {canEdit && (
+                  <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(event) => void saveDayStart(event)}>
+                    <label className="grid gap-1 text-sm font-semibold">
+                      Day start time
+                      <input key={`${activeDay}:${trip.day_start_times?.[activeDay] ?? ''}`}
+                        className={`${tripInput} w-40`} type="time" name="day_start"
+                        defaultValue={trip.day_start_times?.[activeDay] ?? ''} disabled={pending} />
+                    </label>
+                    <button className={btnNav} type="submit" disabled={pending}>Save start time</button>
+                  </form>
+                )}
+                {canEdit && !showSchedule && (
+                  <p className="mt-3 text-sm text-muted">Set a day start time and add planned arrivals or visit durations in your stop details.</p>
+                )}
+                {showSchedule && (
+                  <div className="mt-3 border-t border-rule">
+                    {route.isFetching && !scheduleLegs && <p className="pt-3 text-sm text-muted" role="status">Loading travel times…</p>}
+                    <DaySchedule trip={trip} day={activeDay} legs={scheduleLegs} />
+                  </div>
+                )}
+              </section>
+            )}
             <TripRouteMap
               days={trip.days}
               activeDay={activeDay}

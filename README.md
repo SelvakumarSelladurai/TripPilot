@@ -199,6 +199,20 @@ route is disabled or cannot be reached (such as island legs or a provider outage
 preserve the stop order and **Directions** opens Google Maps driving directions independently of
 trip saving. Map tiles come from OpenStreetMap.
 
+### Plan a day schedule
+
+Choose a day, set its **Day start time**, then open a stop’s time and note controls to enter a
+planned arrival or visit duration. Enter **0 minutes** for a departure point with no visit.
+TripPilot calculates arrival and departure times using available route durations and manual
+travel-time entries. It shows gaps for unknown times, flags arrivals after a stop’s planned
+time, and labels visits that run past midnight. Times are local to the itinerary.
+
+Travel between days counts toward the arrival day. Its start time is when you leave the
+previous day’s last stop. If you arrive early, the visit starts at the planned time.
+Reordering or moving stops recalculates the schedule. Deleting a day shifts the later days’
+start times with them. The private print view and fresh offline downloads include the
+schedule. Public links omit day start times and visit durations.
+
 | Endpoint | Behavior |
 | --- | --- |
 | `GET /api/trips` | List the signed-in account’s trips |
@@ -505,3 +519,4 @@ trippilot/
 - **Phase 17** — shared offline itineraries and access checks on reconnect ✅
 - **Phase 18** — in-trip destination search and quick add ✅
 - **Phase 19** — transport selection, distance, travel time, and trip cost estimates ✅
+- **Phase 20** — day schedules, visit durations, and travel-time conflict warnings ✅

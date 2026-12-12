@@ -121,7 +121,7 @@ test('saves a trip offline for read-only viewing in airplane mode and removes pr
   await expect(page.getByText('Coimbatore', { exact: true })).toBeVisible()
   await expect(page.getByText('Ooty', { exact: true })).toBeVisible()
 
-  await expect(page.getByText('8:30 AM')).toBeVisible()
+  await expect(page.getByText('8:30 AM', { exact: true })).toBeVisible()
   await expect(page.getByText('Board at platform two')).toBeVisible()
   await expect(page.getByText(/Pack rail passes/)).toBeVisible()
 
