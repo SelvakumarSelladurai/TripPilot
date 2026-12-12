@@ -31,6 +31,7 @@ def _trip(
         day_count=len(stop_days),
         stop_count=sum(len(d) for d in stop_days),
         revision=1,
+        owner_username="route_tester",
         days=stop_days,
     )
 

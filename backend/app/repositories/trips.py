@@ -1,4 +1,4 @@
-"""Account-scoped itinerary persistence."""
+"""Account-scoped and collaborative itinerary persistence."""
 
 from collections.abc import Sequence
 from datetime import date
@@ -11,7 +11,23 @@ from psycopg.rows import DictRow, dict_row
 from app.db.database import Database
 from app.schemas.trips import TripChecklistItem, TripStopInput
 
-UpdateResult = Literal["updated", "missing", "stale", "unknown_destination"]
+MAX_COLLABORATORS_PER_TRIP = 50
+
+UpdateResult = Literal["updated", "missing", "forbidden", "stale", "unknown_destination"]
+DeleteResult = Literal["deleted", "missing", "forbidden"]
+ShareAccessResult = Literal["ok", "missing", "forbidden"]
+CollaboratorListResult = Literal["ok", "missing", "forbidden"]
+InviteResult = Literal[
+    "created",
+    "missing",
+    "forbidden",
+    "account_not_found",
+    "self_invite",
+    "duplicate",
+    "limit_reached",
+]
+RoleUpdateResult = Literal["updated", "missing", "forbidden", "collaborator_missing"]
+RevokeResult = Literal["revoked", "missing", "forbidden", "collaborator_missing"]
 
 
 def list_trips(db: Database, account_id: int) -> list[DictRow]:
@@ -19,12 +35,17 @@ def list_trips(db: Database, account_id: int) -> list[DictRow]:
         return cursor.execute(
             """
             SELECT t.id, t.title, t.day_count, t.start_date,
-                   (SELECT count(*) FROM trip_stops AS s WHERE s.trip_id = t.id) AS stop_count
+                   (SELECT count(*) FROM trip_stops AS s WHERE s.trip_id = t.id) AS stop_count,
+                   CASE WHEN t.account_id = %s THEN 'owner' ELSE tc.role END AS access_role,
+                   owner.username AS owner_username
             FROM trips AS t
-            WHERE t.account_id = %s
+            JOIN accounts AS owner ON owner.id = t.account_id
+            LEFT JOIN trip_collaborators AS tc
+              ON tc.trip_id = t.id AND tc.account_id = %s AND tc.status = 'accepted'
+            WHERE t.account_id = %s OR tc.account_id IS NOT NULL
             ORDER BY t.updated_at DESC, t.id
             """,
-            (account_id,),
+            (account_id, account_id, account_id),
         ).fetchall()
 
 
@@ -115,13 +136,18 @@ def create_trip(
 
 
 def _read_itinerary(
-    db: Database, where: sql.SQL, parameters: tuple[UUID | int | str, ...]
+    db: Database,
+    *,
+    select_extra: sql.SQL,
+    joins: sql.SQL,
+    where: sql.SQL,
+    parameters: tuple[UUID | int | str, ...],
 ) -> DictRow | None:
     with db.connection() as conn, conn.cursor(row_factory=dict_row) as cursor:
         return cursor.execute(
             sql.SQL("""
             SELECT t.id, t.title, t.day_count, t.revision, t.start_date,
-                   t.share_notes, t.share_checklist,
+                   t.share_notes, t.share_checklist{},
                    COALESCE((
                        SELECT jsonb_agg(
                            jsonb_build_object(
@@ -148,33 +174,87 @@ def _read_itinerary(
                        WHERE c.trip_id = t.id
                    ), '[]'::jsonb) AS checklist
             FROM trips AS t
+            {}
             WHERE {}
-            """).format(where),
+            """).format(select_extra, joins, where),
             parameters,
         ).fetchone()
 
 
 def get_trip(db: Database, account_id: int, trip_id: UUID) -> DictRow | None:
-    return _read_itinerary(db, sql.SQL("t.id = %s AND t.account_id = %s"), (trip_id, account_id))
+    return _read_itinerary(
+        db,
+        select_extra=sql.SQL(
+            ", CASE WHEN t.account_id = %s THEN 'owner' ELSE tc.role END AS access_role"
+            ", owner.username AS owner_username"
+        ),
+        joins=sql.SQL(
+            "JOIN accounts AS owner ON owner.id = t.account_id "
+            "LEFT JOIN trip_collaborators AS tc "
+            "ON tc.trip_id = t.id AND tc.account_id = %s AND tc.status = 'accepted'"
+        ),
+        where=sql.SQL("t.id = %s AND (t.account_id = %s OR tc.account_id IS NOT NULL)"),
+        parameters=(account_id, account_id, trip_id, account_id),
+    )
 
 
 def get_shared_trip(db: Database, token: str) -> DictRow | None:
     db.prepare_catalog()
-    return _read_itinerary(db, sql.SQL("t.share_token = %s"), (token,))
+    return _read_itinerary(
+        db,
+        select_extra=sql.SQL(""),
+        joins=sql.SQL(""),
+        where=sql.SQL("t.share_token = %s"),
+        parameters=(token,),
+    )
+
+
+def _check_owner_access(
+    conn: Connection, trip_id: UUID, account_id: int
+) -> Literal["ok", "missing", "forbidden"]:
+    row = conn.execute(
+        "SELECT account_id FROM trips WHERE id = %s FOR UPDATE",
+        (trip_id,),
+    ).fetchone()
+    if row is None:
+        return "missing"
+    if row[0] == account_id:
+        return "ok"
+    collab = conn.execute(
+        """
+        SELECT 1 FROM trip_collaborators
+        WHERE trip_id = %s AND account_id = %s AND status = 'accepted'
+        """,
+        (trip_id, account_id),
+    ).fetchone()
+    return "forbidden" if collab is not None else "missing"
 
 
 def get_trip_share(
     db: Database, account_id: int, trip_id: UUID
-) -> tuple[str | None, bool, bool] | None:
+) -> tuple[ShareAccessResult, tuple[str | None, bool, bool] | None]:
     with db.connection() as conn:
-        return conn.execute(
+        row = conn.execute(
             """
-            SELECT share_token, share_notes, share_checklist
+            SELECT account_id, share_token, share_notes, share_checklist
             FROM trips
-            WHERE id = %s AND account_id = %s
+            WHERE id = %s
+            """,
+            (trip_id,),
+        ).fetchone()
+        if row is None:
+            return ("missing", None)
+        owner_id, share_token, share_notes, share_checklist = row
+        if owner_id == account_id:
+            return ("ok", (share_token, share_notes, share_checklist))
+        collab = conn.execute(
+            """
+            SELECT 1 FROM trip_collaborators
+            WHERE trip_id = %s AND account_id = %s AND status = 'accepted'
             """,
             (trip_id, account_id),
         ).fetchone()
+        return ("forbidden", None) if collab is not None else ("missing", None)
 
 
 def enable_trip_share(
@@ -185,8 +265,11 @@ def enable_trip_share(
     *,
     share_notes: bool | None = None,
     share_checklist: bool | None = None,
-) -> tuple[str, bool, bool] | None:
+) -> tuple[ShareAccessResult, tuple[str, bool, bool] | None]:
     with db.connection() as conn:
+        status = _check_owner_access(conn, trip_id, account_id)
+        if status != "ok":
+            return (status, None)
         row = conn.execute(
             """
             UPDATE trips
@@ -198,22 +281,23 @@ def enable_trip_share(
             """,
             (token, share_notes, share_checklist, trip_id, account_id),
         ).fetchone()
-        return None if row is None else (row[0], row[1], row[2])
+        return ("missing", None) if row is None else ("ok", (row[0], row[1], row[2]))
 
 
-def disable_trip_share(db: Database, account_id: int, trip_id: UUID) -> bool:
+def disable_trip_share(db: Database, account_id: int, trip_id: UUID) -> ShareAccessResult:
     with db.connection() as conn:
-        return (
-            conn.execute(
-                """
-                UPDATE trips
-                SET share_token = NULL, share_notes = false, share_checklist = false
-                WHERE id = %s AND account_id = %s
-                """,
-                (trip_id, account_id),
-            ).rowcount
-            == 1
+        status = _check_owner_access(conn, trip_id, account_id)
+        if status != "ok":
+            return status
+        conn.execute(
+            """
+            UPDATE trips
+            SET share_token = NULL, share_notes = false, share_checklist = false
+            WHERE id = %s AND account_id = %s
+            """,
+            (trip_id, account_id),
         )
+        return "ok"
 
 
 def replace_trip(
@@ -230,26 +314,39 @@ def replace_trip(
 ) -> UpdateResult:
     with db.connection() as conn:
         row = conn.execute(
-            "SELECT revision, start_date FROM trips WHERE id = %s AND account_id = %s FOR UPDATE",
-            (trip_id, account_id),
+            "SELECT revision, account_id, start_date FROM trips WHERE id = %s FOR UPDATE",
+            (trip_id,),
         ).fetchone()
         if row is None:
             return "missing"
-        if row[0] != revision:
+        current_revision, owner_id, current_start_date = row
+        if owner_id != account_id:
+            collab = conn.execute(
+                """
+                SELECT role FROM trip_collaborators
+                WHERE trip_id = %s AND account_id = %s AND status = 'accepted'
+                """,
+                (trip_id, account_id),
+            ).fetchone()
+            if collab is None:
+                return "missing"
+            if collab[0] != "editor":
+                return "forbidden"
+        if current_revision != revision:
             return "stale"
 
         destinations = _resolve_destinations(conn, days)
         if destinations is None:
             return "unknown_destination"
 
-        next_start_date = start_date if update_start_date else row[1]
+        next_start_date = start_date if update_start_date else current_start_date
         conn.execute(
             """
             UPDATE trips SET title = %s, day_count = %s, start_date = %s,
                              revision = revision + 1, updated_at = now()
-            WHERE id = %s AND account_id = %s
+            WHERE id = %s
             """,
-            (title, len(days), next_start_date, trip_id, account_id),
+            (title, len(days), next_start_date, trip_id),
         )
         conn.execute("DELETE FROM trip_stops WHERE trip_id = %s", (trip_id,))
         _insert_stops(conn, trip_id, days, destinations)
@@ -259,11 +356,149 @@ def replace_trip(
         return "updated"
 
 
-def delete_trip(db: Database, account_id: int, trip_id: UUID) -> bool:
+def delete_trip(db: Database, account_id: int, trip_id: UUID) -> DeleteResult:
+    with db.connection() as conn:
+        status = _check_owner_access(conn, trip_id, account_id)
+        if status != "ok":
+            return status
+        conn.execute("DELETE FROM trips WHERE id = %s AND account_id = %s", (trip_id, account_id))
+        return "deleted"
+
+
+def list_invitations(db: Database, account_id: int) -> list[DictRow]:
+    with db.connection() as conn, conn.cursor(row_factory=dict_row) as cursor:
+        return cursor.execute(
+            """
+            SELECT tc.trip_id, t.title, t.day_count, t.start_date,
+                   (SELECT count(*) FROM trip_stops AS s WHERE s.trip_id = t.id) AS stop_count,
+                   owner.username AS owner_username, tc.role, tc.created_at
+            FROM trip_collaborators AS tc
+            JOIN trips AS t ON t.id = tc.trip_id
+            JOIN accounts AS owner ON owner.id = t.account_id
+            WHERE tc.account_id = %s AND tc.status = 'pending'
+            ORDER BY tc.created_at DESC, tc.trip_id
+            """,
+            (account_id,),
+        ).fetchall()
+
+
+def accept_invitation(db: Database, account_id: int, trip_id: UUID) -> bool:
     with db.connection() as conn:
         return (
             conn.execute(
-                "DELETE FROM trips WHERE id = %s AND account_id = %s", (trip_id, account_id)
+                """
+                UPDATE trip_collaborators
+                SET status = 'accepted', accepted_at = COALESCE(accepted_at, now())
+                WHERE trip_id = %s AND account_id = %s
+                """,
+                (trip_id, account_id),
             ).rowcount
             == 1
         )
+
+
+def remove_membership(db: Database, account_id: int, trip_id: UUID) -> bool:
+    with db.connection() as conn:
+        return (
+            conn.execute(
+                "DELETE FROM trip_collaborators WHERE trip_id = %s AND account_id = %s",
+                (trip_id, account_id),
+            ).rowcount
+            == 1
+        )
+
+
+def list_collaborators(
+    db: Database, account_id: int, trip_id: UUID
+) -> tuple[CollaboratorListResult, list[DictRow]]:
+    with db.connection() as conn, conn.cursor(row_factory=dict_row) as cursor:
+        status = _check_owner_access(conn, trip_id, account_id)
+        if status != "ok":
+            return (status, [])
+        rows = cursor.execute(
+            """
+            SELECT a.username, tc.role, tc.status, tc.created_at
+            FROM trip_collaborators AS tc
+            JOIN accounts AS a ON a.id = tc.account_id
+            WHERE tc.trip_id = %s
+            ORDER BY tc.created_at ASC, a.username ASC
+            """,
+            (trip_id,),
+        ).fetchall()
+        return ("ok", rows)
+
+
+def invite_collaborator(
+    db: Database, account_id: int, trip_id: UUID, *, username: str, role: str
+) -> tuple[InviteResult, DictRow | None]:
+    with db.connection() as conn, conn.cursor(row_factory=dict_row) as cursor:
+        status = _check_owner_access(conn, trip_id, account_id)
+        if status != "ok":
+            return (status, None)
+        target = cursor.execute(
+            "SELECT id, username FROM accounts WHERE username = %s",
+            (username,),
+        ).fetchone()
+        if target is None:
+            return ("account_not_found", None)
+        if target["id"] == account_id:
+            return ("self_invite", None)
+        count_row = conn.execute(
+            "SELECT count(*) FROM trip_collaborators WHERE trip_id = %s",
+            (trip_id,),
+        ).fetchone()
+        if count_row is not None and count_row[0] >= MAX_COLLABORATORS_PER_TRIP:
+            return ("limit_reached", None)
+        inserted = cursor.execute(
+            """
+            INSERT INTO trip_collaborators (trip_id, account_id, role, status, invited_by)
+            VALUES (%s, %s, %s, 'pending', %s)
+            ON CONFLICT (trip_id, account_id) DO NOTHING
+            RETURNING role, status, created_at
+            """,
+            (trip_id, target["id"], role, account_id),
+        ).fetchone()
+        if inserted is None:
+            return ("duplicate", None)
+        inserted["username"] = target["username"]
+        return ("created", inserted)
+
+
+def update_collaborator_role(
+    db: Database, account_id: int, trip_id: UUID, *, username: str, role: str
+) -> tuple[RoleUpdateResult, DictRow | None]:
+    with db.connection() as conn, conn.cursor(row_factory=dict_row) as cursor:
+        status = _check_owner_access(conn, trip_id, account_id)
+        if status != "ok":
+            return (status, None)
+        updated = cursor.execute(
+            """
+            UPDATE trip_collaborators AS tc
+            SET role = %s
+            FROM accounts AS a
+            WHERE tc.trip_id = %s AND tc.account_id = a.id AND a.username = %s
+            RETURNING a.username, tc.role, tc.status, tc.created_at
+            """,
+            (role, trip_id, username),
+        ).fetchone()
+        if updated is None:
+            return ("collaborator_missing", None)
+        return ("updated", updated)
+
+
+def revoke_collaborator(
+    db: Database, account_id: int, trip_id: UUID, *, username: str
+) -> RevokeResult:
+    with db.connection() as conn:
+        status = _check_owner_access(conn, trip_id, account_id)
+        if status != "ok":
+            return status
+        deleted = conn.execute(
+            """
+            DELETE FROM trip_collaborators AS tc
+            USING accounts AS a
+            WHERE tc.trip_id = %s AND tc.account_id = a.id AND a.username = %s
+            """,
+            (trip_id, username),
+        ).rowcount
+        return "revoked" if deleted == 1 else "collaborator_missing"

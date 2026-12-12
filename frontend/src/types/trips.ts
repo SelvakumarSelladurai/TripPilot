@@ -5,8 +5,14 @@ interface TripOverview {
   start_date?: string | null
 }
 
+export type TripAccessRole = 'owner' | 'editor' | 'viewer'
+export type CollaboratorRole = 'viewer' | 'editor'
+export type CollaboratorStatus = 'pending' | 'accepted'
+
 export interface TripSummary extends TripOverview {
   id: string
+  access_role: TripAccessRole
+  owner_username: string
 }
 
 export interface TripStop {
@@ -84,6 +90,20 @@ export interface TripDraft {
 }
 
 export type TripDraftResponse = TripDraft | { status: 'needs_input'; message: string }
+
+export interface TripCollaborator {
+  username: string
+  role: CollaboratorRole
+  status: CollaboratorStatus
+  created_at: string
+}
+
+export interface TripInvitation extends TripOverview {
+  trip_id: string
+  owner_username: string
+  role: CollaboratorRole
+  created_at: string
+}
 
 export type RouteLegStatus = 'ok' | 'unavailable'
 export type RouteProviderStatus = 'ok' | 'partial' | 'unavailable' | 'disabled'

@@ -225,7 +225,13 @@ draft. Saving sends the edited itinerary as the optional `days` field of `POST /
 which creates the trip and its stops atomically. Trip Drafts reuse the existing Buddy Gemini
 settings. [Google Gen AI structured output](https://googleapis.github.io/python-genai/#json-response-schema)
 
-### Share or print a trip
+### Collaborate or share a trip
+
+Trip owners can invite existing TripPilot accounts under **Collaborators** with **Viewer**
+(read-only) or **Editor** (can edit itinerary stops and title) access, change roles, or revoke
+access immediately. Invited travelers see pending invitations on **Trips** and only gain access
+after accepting. Edits check the current trip revision so collaborators do not silently overwrite
+one another. Public share links remain strictly owner-managed and read-only.
 
 Open a trip and choose **Share trip** to create a read-only link. Anyone with the link can view
 the title, dates, and current itinerary without an account. Personal stop notes and trip
@@ -237,12 +243,19 @@ including personal notes and checklist items.
 
 | Endpoint | Behavior |
 | --- | --- |
+| `GET /api/trips/invitations` | List pending trip invitations for the signed-in account |
+| `POST /api/trips/invitations/{id}/accept` | Accept a pending trip invitation |
+| `DELETE /api/trips/invitations/{id}` | Decline an invitation or leave a shared trip |
+| `GET /api/trips/{id}/collaborators` | Owner-only list of invited and accepted collaborators |
+| `POST /api/trips/{id}/collaborators` | Owner-only invite for an existing account (`viewer` or `editor`) |
+| `PATCH /api/trips/{id}/collaborators/{username}` | Owner-only collaborator role update |
+| `DELETE /api/trips/{id}/collaborators/{username}` | Owner-only immediate access revocation |
 | `GET /api/trips/{id}/share` | Read the owner’s current share token (or null) and note/checklist share flags |
 | `PUT /api/trips/{id}/share` | Enable sharing or update note/checklist visibility options |
 | `DELETE /api/trips/{id}/share` | Revoke the current share link and reset note/checklist visibility |
 | `POST /api/shared-trips/resolve` | Read the public itinerary for an active token |
 
-Share settings require the owner’s session. Mutations require `X-TripPilot-Auth: 1`. The
+Share and collaborator settings require the owner’s session. Mutations require `X-TripPilot-Auth: 1`. The
 public resolver returns the title, day and stop counts, optional start date, ordered catalog stops
 (including planned times, and notes only when shared), and checklist items only when shared. Share
 links keep the token in the URL fragment and the browser sends it to the resolver in the request
@@ -436,3 +449,4 @@ trippilot/
 - **Phase 12** — saved account-scoped Travel Buddy conversations ✅
 - **Phase 13** — trip dates, stop details, and checklists ✅
 - **Phase 14** — OpenRouteService road routes and travel estimates ✅
+- **Phase 15** — collaborative trip planning with invitations, roles, and revocation ✅
