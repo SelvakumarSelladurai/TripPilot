@@ -10,8 +10,9 @@ and `backend/` (FastAPI), run together by `compose.yaml` (db → backend → fro
 destination discovery site, catalog-backed Travel Buddy with optional Gemini synthesis,
 username accounts with PostgreSQL-backed sessions, private bookmarks, and trip itineraries with
 optional Gemini drafting and sharing.
-**Phases 12–17** add saved Buddy conversations, dates and checklists, road routes,
-collaboration, and read-only offline copies for owners and accepted collaborators.
+**Phases 12–18** add saved Buddy conversations, dates and checklists, road routes,
+collaboration, read-only offline copies for owners and accepted collaborators, and
+in-trip nationwide destination search with quick add.
 
 ## Commands
 
@@ -52,7 +53,8 @@ running it.
   `app/data/india-destinations.json`. Startup matches records by canonical
   slug and refreshes aliases and highlights for those records. Renaming or removing a bundled
   slug requires a migration for existing databases.
-- `GET /api/destinations` defaults to Tamil Nadu and accepts `state` to select another region.
+- `GET /api/destinations` defaults to Tamil Nadu, accepts `state` to select another region,
+  and accepts `state=all` to list or search across all supported regions.
   `GET /api/destinations/states` lists the supported regions. Use optional `q` for case-insensitive,
   whitespace-normalized name, slug and alias search. `GET /api/destinations/{slug}` fetches one
   record by canonical slug. Maintain the OpenAPI metadata in the destination router.

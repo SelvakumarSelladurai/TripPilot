@@ -4,6 +4,7 @@ from psycopg import OperationalError
 
 from app.core.regions import DEFAULT_STATE, STATE_SLUGS
 from app.db.seed import load_catalog
+from app.services import destinations as destination_service
 from app.services.destinations import normalize_search_query
 from tests.conftest import FakeDatabase
 
@@ -49,6 +50,22 @@ def test_invalid_state_returns_422(client: TestClient) -> None:
     response = client.get("/api/destinations", params={"state": "unknown"})
     assert response.status_code == 422
     assert response.json()["detail"][0]["loc"] == ["query", "state"]
+
+
+def test_all_states_filter_passes_unscoped_state_to_service(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    captured: list[tuple[str | None, str | None]] = []
+
+    def fake_list(db, *, query=None, slug=None, state=DEFAULT_STATE):
+        captured.append((query, state))
+        return []
+
+    monkeypatch.setattr(destination_service, "list_destinations", fake_list)
+    response = client.get("/api/destinations", params={"state": "all", "q": "  Kovai  "})
+    assert response.status_code == 200
+    assert response.json() == []
+    assert captured == [("Kovai", None)]
 
 
 def test_normalize_search_query_collapses_unicode_whitespace() -> None:

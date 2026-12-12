@@ -80,6 +80,31 @@ def test_search(catalog_client: TestClient, query: str, slugs: list[str]) -> Non
     assert [destination["slug"] for destination in response.json()] == slugs
 
 
+def test_nationwide_search_covers_all_regions_and_aliases(catalog_client: TestClient) -> None:
+    all_response = catalog_client.get("/api/destinations", params={"state": "all"})
+    assert all_response.status_code == 200
+    all_results = all_response.json()
+    expected_catalog = seed.load_catalog()
+    assert len(all_results) == len(expected_catalog)
+    assert {entry["state"] for entry in all_results} == {entry.state for entry in expected_catalog}
+    assert [entry["name_en"] for entry in all_results] == sorted(
+        entry["name_en"] for entry in all_results
+    )
+
+    for query, expected_slugs in [
+        ("  kOvAi ", ["coimbatore"]),
+        ("Trichy", ["tiruchirappalli"]),
+        ("MADRAS", ["chennai"]),
+        ("Alleppey", ["alappuzha"]),
+        ("Vizag", ["visakhapatnam"]),
+        ("  Panjim  ", ["panaji"]),
+        ("unknown-place", []),
+    ]:
+        response = catalog_client.get("/api/destinations", params={"state": "all", "q": query})
+        assert response.status_code == 200
+        assert [entry["slug"] for entry in response.json()] == expected_slugs
+
+
 def test_unknown_destination_returns_404(catalog_client: TestClient) -> None:
     response = catalog_client.get("/api/destinations/unknown")
     assert response.status_code == 404
