@@ -88,7 +88,7 @@ export function SignInPage({ creating = false }: { creating?: boolean }) {
           <div className="relative">
             <input className={`${authInputClass} pe-[3.2rem]`} id="account-password" name="password" type={showPassword ? 'text' : 'password'} required
               autoComplete={creating ? 'new-password' : 'current-password'}
-              minLength={creating ? 8 : undefined} maxLength={128}
+              minLength={creating ? 15 : undefined} maxLength={128}
               aria-describedby={creating ? 'password-hint' : undefined} />
             <button
               className="absolute inset-y-0 end-[0.2rem] grid w-11 place-items-center text-brand-700 transition-colors duration-200 hover:text-brand-900 focus-visible:rounded-[0.6rem] focus-visible:outline-offset-[-4px]"
@@ -98,7 +98,7 @@ export function SignInPage({ creating = false }: { creating?: boolean }) {
               {showPassword ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
             </button>
           </div>
-          {creating && <small className="text-muted" id="password-hint">Use at least 8 characters.</small>}
+          {creating && <small className="text-muted" id="password-hint">Use at least 15 characters.</small>}
         </div>
         {error && <p className="!text-[#8b2d20] motion-safe:animate-scale-in" role="alert">{error}</p>}
         <button

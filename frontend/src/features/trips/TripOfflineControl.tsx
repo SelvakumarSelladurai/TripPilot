@@ -46,7 +46,7 @@ export function TripOfflineControl({
     return () => {
       cancelled = true
     }
-  }, [snapshot, trip, username])
+  }, [snapshot, trip, username, setSnapshot])
 
   async function saveCurrentTrip() {
     if (busy || disabled) return

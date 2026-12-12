@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays, HardDriveDownload, ListPlus, Map, Plus, RefreshCw, Sparkles, Trash2, WifiOff } from 'lucide-react'
+import { ArrowRight, CalendarDays, Check, UserPlus, X, HardDriveDownload, ListPlus, Map, Plus, RefreshCw, Sparkles, Trash2, WifiOff } from 'lucide-react'
 import { useEffect, useState, type SubmitEvent } from 'react'
 import { Link, useLoaderData, useNavigate, useRevalidator, useSearchParams } from 'react-router'
 
@@ -8,7 +8,13 @@ import { withDestinationState } from '@/features/destinations/search'
 import { useDestinationRegion } from '@/features/destinations/useDestinationRegion'
 import { listOfflineTrips, removeOfflineTrip } from '@/features/trips/offlineTripsStorage'
 import { TripFailure } from '@/features/trips/TripFeedback'
-import { useCreateTripMutation, useGetTripsQuery } from '@/features/trips/tripsApi'
+import {
+  useAcceptTripInvitationMutation,
+  useCreateTripMutation,
+  useGetTripInvitationsQuery,
+  useGetTripsQuery,
+  useLeaveOrDeclineTripMutation,
+} from '@/features/trips/tripsApi'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import type { Account } from '@/types/auth'
 import type { OfflineTripSnapshot } from '@/types/trips'
@@ -35,7 +41,16 @@ export function TripsPage() {
   const adding = params.get('add') ?? ''
   const { currentData: destination } = useGetDestinationQuery(adding, { skip: !adding })
   const { currentData: trips, isError, error, refetch } = useGetTripsQuery(username)
+  const {
+    currentData: invitations,
+    isError: invitationsError,
+    error: invitationLoadError,
+    refetch: refetchInvitations,
+  } = useGetTripInvitationsQuery(username)
   const [create, creation] = useCreateTripMutation()
+  const [acceptInvitation, acceptState] = useAcceptTripInvitationMutation()
+  const [declineInvitation, declineState] = useLeaveOrDeclineTripMutation()
+  const invitationPending = acceptState.isLoading || declineState.isLoading
   const [offlineSnapshots, setOfflineSnapshots] = useState<OfflineTripSnapshot[] | undefined>(undefined)
   usePageTitle('Your trips')
 
@@ -79,7 +94,15 @@ export function TripsPage() {
       input.reportValidity()
       return
     }
-    const result = await create({ username, plan: { title, day_count: Number(fields.get('day_count')) } })
+    const startDate = String(fields.get('start_date') ?? '').trim()
+    const result = await create({
+      username,
+      plan: {
+        title,
+        day_count: Number(fields.get('day_count')),
+        ...(startDate ? { start_date: startDate } : {}),
+      },
+    })
     if (result.data) await navigate(tripUrl(result.data.id))
   }
 
@@ -112,6 +135,61 @@ export function TripsPage() {
             <p>Choose or create a trip for <strong>{destination.name_en}</strong>.</p>
             <Link className={`${textLink} ms-auto`} to={withDestinationState('/trips', state)}>Clear selection</Link>
           </div>
+        )}
+        {!offlineMode && (invitationsError || Boolean(invitations?.length)) && (
+          <section className="mb-8" aria-labelledby="trip-invitations-title">
+            <h2 id="trip-invitations-title" className="flex items-center gap-2">
+              <UserPlus size={21} className="shrink-0 text-brand-700" aria-hidden="true" /> Trip invitations
+            </h2>
+            {(acceptState.isError || declineState.isError) && (
+              <p className="mt-2 text-sm text-[#922e24]" role="alert">Couldn’t update invitation. Try again.</p>
+            )}
+            {invitationsError ? (
+              <TripFailure
+                heading="Couldn’t load trip invitations"
+                status={'status' in invitationLoadError ? invitationLoadError.status : undefined}
+                retry={refetchInvitations}
+              />
+            ) : (
+              <ul className="mt-4 grid gap-[0.8rem]">
+                {invitations?.map((invitation) => (
+                  <li
+                    key={invitation.trip_id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-rule bg-paper px-4 py-[0.95rem] motion-safe:animate-card-enter"
+                  >
+                    <div className="min-w-0">
+                      <strong className="block text-[1.08rem] wrap-anywhere text-brand-900">{invitation.title}</strong>
+                      <small className="text-muted">
+                        Invited by @{invitation.owner_username} · {invitation.role === 'editor' ? 'Editor access' : 'Viewer access'}
+                        {' · '}{invitation.day_count} {invitation.day_count === 1 ? 'day' : 'days'}
+                        {' · '}{invitation.stop_count} {invitation.stop_count === 1 ? 'stop' : 'stops'}
+                      </small>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        className={btnForest}
+                        disabled={invitationPending}
+                        aria-label={`Accept invitation to ${invitation.title}`}
+                        onClick={() => void acceptInvitation({ username, id: invitation.trip_id })}
+                      >
+                        <Check size={16} aria-hidden="true" /> Accept
+                      </button>
+                      <button
+                        type="button"
+                        className={btnNav}
+                        disabled={invitationPending}
+                        aria-label={`Decline invitation to ${invitation.title}`}
+                        onClick={() => void declineInvitation({ username, id: invitation.trip_id })}
+                      >
+                        <X size={16} aria-hidden="true" /> Decline
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         )}
         <div className="grid grid-cols-1 items-start gap-[clamp(1.2rem,4vw,3.25rem)] min-[721px]:grid-cols-[minmax(0,1fr)_minmax(16rem,0.49fr)]">
           <section aria-labelledby="trip-list-title">
@@ -195,8 +273,9 @@ export function TripsPage() {
                         <span>
                           <strong className="block text-[1.1rem] transition-colors duration-200 wrap-anywhere group-hover:text-brand-700">{trip.title}</strong>
                           <small className="text-muted">
-                            {trip.day_count} {trip.day_count === 1 ? 'day' : 'days'} · {trip.stop_count} {trip.stop_count === 1 ? 'stop' : 'stops'}
-                            {dateRange ? ` · ${dateRange}` : ''}
+                            {trip.day_count} {trip.day_count === 1 ? 'day' : 'days'}
+                            {dateRange ? ` (${dateRange})` : ''} · {trip.stop_count} {trip.stop_count === 1 ? 'stop' : 'stops'}
+                            {trip.access_role !== 'owner' && ` · Shared by @${trip.owner_username} (${trip.access_role === 'editor' ? 'Editor' : 'Viewer'})`}
                           </small>
                           {savedOffline && (
                             <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">
@@ -246,6 +325,16 @@ export function TripsPage() {
                     max={30}
                     required
                     defaultValue={1}
+                  />
+                </label>
+                <label className="grid w-full gap-[0.35rem] font-semibold">
+                  Start date (optional)
+                  <input
+                    className={`${tripInput} w-full max-w-[13rem]`}
+                    name="start_date"
+                    type="date"
+                    min="1900-01-01"
+                    max="2100-12-31"
                   />
                 </label>
                 <button className={btnForest} type="submit" disabled={creation.isLoading}>

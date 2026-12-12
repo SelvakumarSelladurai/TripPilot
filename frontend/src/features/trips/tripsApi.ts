@@ -2,17 +2,34 @@ import { createApi, fakeBaseQuery } from '@reduxjs/toolkit/query/react'
 
 import { ApiError } from '@/services/apiClient'
 import {
+  acceptTripInvitation,
   createTrip,
   deleteTrip,
   disableTripShare,
   enableTripShare,
   fetchTrip,
+  fetchTripCollaborators,
+  fetchTripInvitations,
   fetchTripRoute,
   fetchTripShare,
   fetchTrips,
+  inviteTripCollaborator,
+  leaveOrDeclineTrip,
+  revokeTripCollaborator,
   updateTrip,
+  updateTripCollaboratorRole,
 } from '@/services/tripService'
-import type { TripCreate, TripDetail, TripRoadRoute, TripShare, TripSummary, TripUpdate } from '@/types/trips'
+import type {
+  CollaboratorRole,
+  TripCollaborator,
+  TripCreate,
+  TripDetail,
+  TripInvitation,
+  TripRoadRoute,
+  TripShare,
+  TripSummary,
+  TripUpdate,
+} from '@/types/trips'
 
 type TripRequestError = { status: number | 'network' }
 type TripKey = { username: string; id: string }
@@ -33,19 +50,35 @@ async function command(load: () => Promise<void>) {
 }
 
 const listTag = (username: string) => ({ type: 'TripList' as const, id: username })
+const invitationsTag = (username: string) => ({ type: 'TripInvitations' as const, id: username })
 const tripTag = ({ username, id }: TripKey) => ({ type: 'Trip' as const, id: `${username}/${id}` })
 const tripRouteTag = ({ username, id }: TripKey) => ({ type: 'TripRoute' as const, id: `${username}/${id}` })
 const tripShareTag = ({ username, id }: TripKey) => ({ type: 'TripShare' as const, id: `${username}/${id}` })
+const collaboratorsTag = ({ username, id }: TripKey) => ({ type: 'TripCollaborators' as const, id: `${username}/${id}` })
 
 export const tripsApi = createApi({
   reducerPath: 'tripsApi',
   baseQuery: fakeBaseQuery<TripRequestError>(),
   keepUnusedDataFor: 0,
-  tagTypes: ['Trip', 'TripList', 'TripRoute', 'TripShare'],
+  tagTypes: ['Trip', 'TripList', 'TripRoute', 'TripInvitations', 'TripShare', 'TripCollaborators'],
   endpoints: (build) => ({
     getTrips: build.query<TripSummary[], string>({
       queryFn: (_, { signal }) => request(() => fetchTrips(signal)),
       providesTags: (_, __, username) => [listTag(username)],
+    }),
+    getTripInvitations: build.query<TripInvitation[], string>({
+      queryFn: (_, { signal }) => request(() => fetchTripInvitations(signal)),
+      providesTags: (_, __, username) => [invitationsTag(username)],
+    }),
+    acceptTripInvitation: build.mutation<null, TripKey>({
+      queryFn: ({ id }, { signal }) => command(() => acceptTripInvitation(id, signal)),
+      invalidatesTags: (_, error, { username }) => error ? [] : [invitationsTag(username), listTag(username)],
+    }),
+    leaveOrDeclineTrip: build.mutation<null, TripKey>({
+      queryFn: ({ id }, { signal }) => command(() => leaveOrDeclineTrip(id, signal)),
+      invalidatesTags: (_, error, key) => error
+        ? []
+        : [invitationsTag(key.username), listTag(key.username), tripTag(key)],
     }),
     getTrip: build.query<TripDetail, TripKey>({
       queryFn: ({ id }, { signal }) => request(() => fetchTrip(id, signal)),
@@ -61,8 +94,9 @@ export const tripsApi = createApi({
     }),
     updateTrip: build.mutation<null, TripKey & { plan: TripUpdate }>({
       queryFn: ({ id, plan }, { signal }) => command(() => updateTrip(id, plan, signal)),
-      invalidatesTags: (_, error, key) => !error || error.status === 409
-        ? [tripTag(key), tripRouteTag(key), listTag(key.username)] : [],
+      invalidatesTags: (_, error, key) => !error || error.status === 409 || error.status === 403 || error.status === 404
+        ? [tripTag(key), tripRouteTag(key), listTag(key.username)]
+        : [],
     }),
     deleteTrip: build.mutation<null, TripKey>({
       queryFn: ({ id }, { signal }) => command(() => deleteTrip(id, signal)),
@@ -72,18 +106,56 @@ export const tripsApi = createApi({
       queryFn: ({ id }, { signal }) => request(() => fetchTripShare(id, signal)),
       providesTags: (_, __, key) => [tripShareTag(key)],
     }),
-    setTripSharing: build.mutation<TripShare, TripKey & { enabled: boolean }>({
-      queryFn: ({ id, enabled }, { signal }) => request(async () => {
-        if (enabled) return enableTripShare(id, signal)
+    setTripSharing: build.mutation<TripShare, TripKey & { enabled: boolean; share_notes?: boolean; share_checklist?: boolean }>({
+      queryFn: ({ id, enabled, share_notes, share_checklist }, { signal }) => request(async () => {
+        if (enabled) {
+          const options = share_notes !== undefined || share_checklist !== undefined
+            ? { share_notes, share_checklist }
+            : undefined
+          return enableTripShare(id, signal, options)
+        }
         await disableTripShare(id, signal)
-        return { token: null }
+        return { token: null, share_notes: false, share_checklist: false }
       }),
       invalidatesTags: (_, error, key) => error ? [] : [tripShareTag(key)],
+    }),
+    getTripCollaborators: build.query<TripCollaborator[], TripKey>({
+      queryFn: ({ id }, { signal }) => request(() => fetchTripCollaborators(id, signal)),
+      providesTags: (_, __, key) => [collaboratorsTag(key)],
+    }),
+    inviteTripCollaborator: build.mutation<TripCollaborator, TripKey & { collaborator: { username: string; role: CollaboratorRole } }>({
+      queryFn: ({ id, collaborator }, { signal }) => request(() => inviteTripCollaborator(id, collaborator, signal)),
+      invalidatesTags: (_, error, key) => error ? [] : [collaboratorsTag(key)],
+    }),
+    updateTripCollaboratorRole: build.mutation<TripCollaborator, TripKey & { collaboratorUsername: string; role: CollaboratorRole }>({
+      queryFn: ({ id, collaboratorUsername, role }, { signal }) => request(
+        () => updateTripCollaboratorRole(id, collaboratorUsername, { role }, signal),
+      ),
+      invalidatesTags: (_, error, key) => error ? [] : [collaboratorsTag(key)],
+    }),
+    revokeTripCollaborator: build.mutation<null, TripKey & { collaboratorUsername: string }>({
+      queryFn: ({ id, collaboratorUsername }, { signal }) => command(
+        () => revokeTripCollaborator(id, collaboratorUsername, signal),
+      ),
+      invalidatesTags: (_, error, key) => error ? [] : [collaboratorsTag(key)],
     }),
   }),
 })
 
 export const {
-  useGetTripsQuery, useGetTripQuery, useGetTripRouteQuery, useCreateTripMutation, useUpdateTripMutation,
-  useDeleteTripMutation, useGetTripShareQuery, useSetTripSharingMutation,
+  useGetTripsQuery,
+  useGetTripInvitationsQuery,
+  useAcceptTripInvitationMutation,
+  useLeaveOrDeclineTripMutation,
+  useGetTripQuery,
+  useGetTripRouteQuery,
+  useCreateTripMutation,
+  useUpdateTripMutation,
+  useDeleteTripMutation,
+  useGetTripShareQuery,
+  useSetTripSharingMutation,
+  useGetTripCollaboratorsQuery,
+  useInviteTripCollaboratorMutation,
+  useUpdateTripCollaboratorRoleMutation,
+  useRevokeTripCollaboratorMutation,
 } = tripsApi

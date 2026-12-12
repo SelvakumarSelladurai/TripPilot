@@ -5,6 +5,7 @@ import 'leaflet/dist/leaflet.css'
 
 import { destinationLocations } from '@/features/destinations/destinationLocations'
 import type { TripRouteLeg, TripStop } from '@/types/trips'
+import { formatDayDate } from '@/utils/tripDates'
 import { btnNav, textLink } from '@/utils/ui'
 
 import { useGetTripRouteQuery } from './tripsApi'
@@ -33,12 +34,14 @@ function formatDuration(seconds: number) {
 export function TripRouteMap({
   days,
   activeDay,
+  startDate,
   tripId,
   username,
   revision = 0,
 }: {
   days: TripStop[][]
   activeDay: number
+  startDate?: string | null
   tripId?: string
   username?: string
   revision?: number
@@ -207,6 +210,7 @@ export function TripRouteMap({
         <ol className="max-h-56 divide-y divide-rule overflow-y-auto px-4 sm:px-5" aria-label="Route stops in order">
           {stops.map((stop, index) => {
             const previous = stops[index - 1]
+            const dayDate = formatDayDate(startDate, stop.day - 1)
             const leg = matchedLegs.get(index)
             const hasLegStats = leg?.status === 'ok' && leg.distance_meters !== null && leg.duration_seconds !== null
             return (
@@ -214,7 +218,7 @@ export function TripRouteMap({
                 <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-bold text-brand-700">{stop.number}</span>
                 <div className="min-w-0 flex-1">
                   <span className="text-sm font-semibold wrap-anywhere text-brand-900">
-                    {stop.name_en} <span className="font-normal text-muted">· Day {stop.day}{!stop.point && ' · No map pin'}</span>
+                    {stop.name_en} <span className="font-normal text-muted">· Day {stop.day}{dayDate ? ` (${dayDate})` : ''}{!stop.point && ' · No map pin'}</span>
                   </span>
                   {previous && hasLegStats && (
                     <span className="block text-xs text-muted">

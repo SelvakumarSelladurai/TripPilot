@@ -154,6 +154,151 @@ def test_drafts_use_private_saved_places_and_save_only_after_review(
         client.cookies.clear()
 
 
+def test_persists_trip_dates_stop_details_across_moves_and_checklists(
+    catalog_client: TestClient, catalog_settings: Settings
+) -> None:
+    sign_in(catalog_client, "detail_owner")
+    try:
+        created = catalog_client.post(
+            TRIPS,
+            json={
+                "title": "Nilgiris schedule",
+                "day_count": 2,
+                "start_date": "2026-12-20",
+                "days": [
+                    [{"slug": "ooty", "planned_time": "09:30", "note": " Botanical garden "}],
+                    [],
+                ],
+                "checklist": [{"label": "Book toy train tickets", "completed": False}],
+            },
+            headers=HEADERS,
+        )
+        assert created.status_code == 201
+        assert created.json()["start_date"] == "2026-12-20"
+        trip_id = created.json()["id"]
+        path = f"{TRIPS}/{trip_id}"
+
+        listed = catalog_client.get(TRIPS).json()
+        assert listed[0]["start_date"] == "2026-12-20"
+
+        loaded = catalog_client.get(path).json()
+        assert loaded["start_date"] == "2026-12-20"
+        assert loaded["days"][0][0]["planned_time"] == "09:30"
+        assert loaded["days"][0][0]["note"] == "Botanical garden"
+        assert loaded["checklist"] == [{"label": "Book toy train tickets", "completed": False}]
+
+        # Move stop to Day 2 while preserving planned_time & note, and update checklist
+        moved = catalog_client.put(
+            path,
+            json={
+                "title": "Nilgiris schedule",
+                "revision": loaded["revision"],
+                "start_date": "2026-12-21",
+                "days": [
+                    [],
+                    [{"slug": "ooty", "planned_time": "09:30", "note": "Botanical garden"}],
+                ],
+                "checklist": [
+                    {"label": "Book toy train tickets", "completed": True},
+                    {"label": "Pack woolens", "completed": False},
+                ],
+            },
+            headers=HEADERS,
+        )
+        assert moved.status_code == 204
+
+        refreshed = catalog_client.get(path).json()
+        assert refreshed["revision"] == 2
+        assert refreshed["start_date"] == "2026-12-21"
+        assert refreshed["days"] == [
+            [],
+            [
+                {
+                    "slug": "ooty",
+                    "name_en": "Ooty",
+                    "state": "tamil-nadu",
+                    "planned_time": "09:30",
+                    "note": "Botanical garden",
+                }
+            ],
+        ]
+        assert refreshed["checklist"] == [
+            {"label": "Book toy train tickets", "completed": True},
+            {"label": "Pack woolens", "completed": False},
+        ]
+
+        # Omitting start_date and checklist from an update preserves existing values
+        partial = catalog_client.put(
+            path,
+            json={"title": "Nilgiris revised", "revision": 2, "days": [[], ["ooty"]]},
+            headers=HEADERS,
+        )
+        assert partial.status_code == 204
+        after_partial = catalog_client.get(path).json()
+        assert after_partial["revision"] == 3
+        assert after_partial["start_date"] == "2026-12-21"
+        assert after_partial["checklist"] == refreshed["checklist"]
+
+        # Explicit null start_date / [] checklist clears values; stale revision returns 409
+        assert (
+            catalog_client.put(
+                path,
+                json={
+                    "title": "Stale",
+                    "revision": 2,
+                    "start_date": None,
+                    "days": [[], ["ooty"]],
+                    "checklist": [],
+                },
+                headers=HEADERS,
+            ).status_code
+            == 409
+        )
+        assert (
+            catalog_client.put(
+                path,
+                json={
+                    "title": "Nilgiris revised",
+                    "revision": 3,
+                    "start_date": None,
+                    "days": [[], [{"slug": "ooty", "planned_time": "  ", "note": ""}]],
+                    "checklist": [],
+                },
+                headers=HEADERS,
+            ).status_code
+            == 204
+        )
+        cleared = catalog_client.get(path).json()
+        assert cleared["start_date"] is None
+        assert cleared["checklist"] == []
+        assert cleared["days"][1][0]["planned_time"] is None
+        assert cleared["days"][1][0]["note"] is None
+
+        # Validation checks
+        for bad_payload in (
+            {"title": "Bad", "revision": 4, "days": [[]], "start_date": "1850-01-01"},
+            {"title": "Bad", "revision": 4, "days": [[]], "checklist": None},
+            {"title": "Bad", "revision": 4, "days": [[]], "checklist": [{"label": "   "}]},
+            {
+                "title": "Bad",
+                "revision": 4,
+                "days": [[{"slug": "ooty", "note": "x" * 501}]],
+            },
+            {
+                "title": "Bad",
+                "revision": 4,
+                "days": [[{"slug": "ooty", "planned_time": "x" * 41}]],
+            },
+        ):
+            assert catalog_client.put(path, json=bad_payload, headers=HEADERS).status_code == 422
+
+        with TestClient(create_app(catalog_settings)) as other:
+            sign_in(other, "detail_other")
+            assert other.get(path).status_code == 404
+    finally:
+        catalog_client.cookies.clear()
+
+
 def test_trip_route_enforces_account_isolation_and_keeps_edits_independent_of_provider(
     catalog_client: TestClient, catalog_settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -283,3 +428,203 @@ def test_trip_route_enforces_account_isolation_and_keeps_edits_independent_of_pr
             assert unavailable.json()["provider_status"] == "unavailable"
     finally:
         catalog_client.cookies.clear()
+
+
+def test_collaborative_planning_roles_stale_edits_and_revocation(
+    catalog_client: TestClient, catalog_settings: Settings
+) -> None:
+    owner = catalog_client
+    sign_in(owner, "collab_owner")
+    try:
+        created = owner.post(
+            TRIPS,
+            json={
+                "title": "Shared Coastal Trip",
+                "day_count": 2,
+                "days": [["chennai"], ["madurai"]],
+            },
+            headers=HEADERS,
+        )
+        assert created.status_code == 201
+        trip_id = created.json()["id"]
+        path = f"{TRIPS}/{trip_id}"
+        collabs = f"{path}/collaborators"
+
+        with (
+            TestClient(create_app(catalog_settings)) as partner,
+            TestClient(create_app(catalog_settings)) as outsider,
+        ):
+            sign_in(partner, "collab_partner")
+            sign_in(outsider, "collab_outsider")
+
+            # Validation, unknown accounts, self-invite, and outsider isolation
+            assert (
+                owner.post(
+                    collabs, json={"username": "missing_user", "role": "viewer"}, headers=HEADERS
+                ).status_code
+                == 404
+            )
+            assert (
+                owner.post(
+                    collabs, json={"username": "collab_owner", "role": "editor"}, headers=HEADERS
+                ).status_code
+                == 422
+            )
+            assert owner.get(collabs).status_code == 200
+            assert outsider.get(collabs).status_code == 404
+            assert (
+                outsider.post(
+                    collabs, json={"username": "collab_partner", "role": "editor"}, headers=HEADERS
+                ).status_code
+                == 404
+            )
+
+            # Invite partner as viewer (case-insensitive username lookup)
+            invited = owner.post(
+                collabs, json={"username": " Collab_Partner ", "role": "viewer"}, headers=HEADERS
+            )
+            assert invited.status_code == 201
+            assert invited.json()["username"] == "collab_partner"
+            assert invited.json()["role"] == "viewer"
+            assert invited.json()["status"] == "pending"
+
+            # Duplicate invitation rejected cleanly
+            assert (
+                owner.post(
+                    collabs, json={"username": "collab_partner", "role": "editor"}, headers=HEADERS
+                ).status_code
+                == 409
+            )
+
+            # Pending invitation grants no trip access until accepted
+            assert partner.get(TRIPS).json() == []
+            assert partner.get(path).status_code == 404
+            assert (
+                partner.put(
+                    path,
+                    json={"title": "Premature", "revision": 1, "days": [["ooty"], []]},
+                    headers=HEADERS,
+                ).status_code
+                == 404
+            )
+            invitations = partner.get(f"{TRIPS}/invitations").json()
+            assert len(invitations) == 1
+            assert invitations[0]["trip_id"] == trip_id
+            assert invitations[0]["owner_username"] == "collab_owner"
+            assert invitations[0]["role"] == "viewer"
+
+            # Accept requires CSRF header, then grants viewer read-only access
+            assert partner.post(f"{TRIPS}/invitations/{trip_id}/accept").status_code == 403
+            assert (
+                partner.post(f"{TRIPS}/invitations/{trip_id}/accept", headers=HEADERS).status_code
+                == 204
+            )
+            assert partner.get(f"{TRIPS}/invitations").json() == []
+
+            partner_list = partner.get(TRIPS).json()
+            assert len(partner_list) == 1
+            assert partner_list[0]["access_role"] == "viewer"
+            assert partner_list[0]["owner_username"] == "collab_owner"
+
+            partner_detail = partner.get(path)
+            assert partner_detail.status_code == 200
+            assert partner_detail.json()["access_role"] == "viewer"
+            assert (
+                partner.put(
+                    path,
+                    json={"title": "Viewer Edit", "revision": 1, "days": [["ooty"], []]},
+                    headers=HEADERS,
+                ).status_code
+                == 403
+            )
+            assert partner.delete(path, headers=HEADERS).status_code == 403
+            assert partner.get(f"{path}/share").status_code == 403
+            assert partner.put(f"{path}/share", headers=HEADERS).status_code == 403
+            assert partner.get(collabs).status_code == 403
+
+            # Owner promotes viewer to editor
+            promoted = owner.patch(
+                f"{collabs}/collab_partner", json={"role": "editor"}, headers=HEADERS
+            )
+            assert promoted.status_code == 200
+            assert promoted.json()["role"] == "editor"
+            assert promoted.json()["status"] == "accepted"
+
+            # Partner edits at rev 1 (becomes rev 2); owner's stale rev 1 returns 409
+            assert (
+                partner.put(
+                    path,
+                    json={
+                        "title": "Shared Coastal Trip",
+                        "revision": 1,
+                        "days": [["chennai", "ooty"], ["madurai"]],
+                    },
+                    headers=HEADERS,
+                ).status_code
+                == 204
+            )
+            stale_owner = owner.put(
+                path,
+                json={
+                    "title": "Owner Overwrite",
+                    "revision": 1,
+                    "days": [["chennai"], ["madurai"]],
+                },
+                headers=HEADERS,
+            )
+            assert stale_owner.status_code == 409
+
+            # Concurrent edits at revision 2 serialize cleanly (one 204, one 409)
+            def submit(client: TestClient, slug: str) -> int:
+                return client.put(
+                    path,
+                    json={
+                        "title": "Shared Coastal Trip",
+                        "revision": 2,
+                        "days": [[slug], ["madurai"]],
+                    },
+                    headers=HEADERS,
+                ).status_code
+
+            with ThreadPoolExecutor(max_workers=2) as executor:
+                f1 = executor.submit(submit, owner, "kochi")
+                f2 = executor.submit(submit, partner, "munnar")
+                assert sorted([f1.result(), f2.result()]) == [204, 409]
+
+            # Editor still cannot manage public sharing or delete the trip
+            assert partner.get(f"{path}/share").status_code == 403
+            assert partner.delete(path, headers=HEADERS).status_code == 403
+            share_token = owner.put(f"{path}/share", headers=HEADERS).json()["token"]
+            public_view = outsider.post("/api/shared-trips/resolve", json={"token": share_token})
+            assert public_view.status_code == 200
+            assert set(public_view.json()) == {"title", "day_count", "stop_count", "days"}
+
+            # Revoking collaborator removes access immediately
+            assert owner.delete(f"{collabs}/collab_partner", headers=HEADERS).status_code == 204
+            assert partner.get(TRIPS).json() == []
+            assert partner.get(path).status_code == 404
+            current_rev = owner.get(path).json()["revision"]
+            assert (
+                partner.put(
+                    path,
+                    json={"title": "After Revoke", "revision": current_rev, "days": [["ooty"], []]},
+                    headers=HEADERS,
+                ).status_code
+                == 404
+            )
+
+            # Pending invitation can also be declined cleanly by invitee
+            assert (
+                owner.post(
+                    collabs, json={"username": "collab_outsider", "role": "editor"}, headers=HEADERS
+                ).status_code
+                == 201
+            )
+            assert (
+                outsider.delete(f"{TRIPS}/invitations/{trip_id}", headers=HEADERS).status_code
+                == 204
+            )
+            assert outsider.get(f"{TRIPS}/invitations").json() == []
+            assert owner.get(collabs).json() == []
+    finally:
+        owner.cookies.clear()
