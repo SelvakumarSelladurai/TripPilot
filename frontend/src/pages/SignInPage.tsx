@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { AuthLayout } from '@/features/auth/AuthLayout'
 import { afterSignIn, draftPromptFrom, tripDraftPath } from '@/features/auth/signInNavigation'
 import { savedDestinationsApi } from '@/features/savedDestinations/savedDestinationsApi'
+import { syncOfflineAccount } from '@/features/trips/offlineTripsStorage'
 import { tripsApi } from '@/features/trips/tripsApi'
 import { useAppDispatch } from '@/hooks/store'
 import { usePageTitle } from '@/hooks/usePageTitle'
@@ -51,13 +52,15 @@ export function SignInPage({ creating = false }: { creating?: boolean }) {
     setError('')
     try {
       if (creating) await register(credentials)
+      let account
       try {
-        await signIn(credentials)
+        account = await signIn(credentials)
       } catch (error) {
         if (!creating) throw error
         await navigate('/login' + continuation, { replace: true, state: continuationState })
         return
       }
+      await syncOfflineAccount(account.username)
       form.reset()
       dispatch(savedDestinationsApi.util.resetApiState())
       dispatch(tripsApi.util.resetApiState())

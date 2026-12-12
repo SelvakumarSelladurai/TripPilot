@@ -19,9 +19,11 @@ import {
   tripSelect,
 } from '@/utils/ui'
 
+import { removeOfflineTrip } from './offlineTripsStorage'
 import { TripChecklist } from './TripChecklist'
 import { TripCollaborators } from './TripCollaborators'
 import { TripDestinationPicker } from './TripDestinationPicker'
+import { TripOfflineControl } from './TripOfflineControl'
 import { TripRouteMap } from './TripRouteMap'
 import { TripSharing } from './TripSharing'
 import { useDeleteTripMutation, useLeaveOrDeclineTripMutation, useUpdateTripMutation } from './tripsApi'
@@ -238,7 +240,10 @@ export function TripEditor({ trip, username, state, refreshing }: {
     updateState.reset()
     leaveState.reset()
     const result = await removeTrip(key)
-    if ('data' in result) await navigate(tripsUrl, { replace: true })
+    if ('data' in result) {
+      await removeOfflineTrip(trip.id, username)
+      await navigate(tripsUrl, { replace: true })
+    }
   }
 
   async function leaveSharedTrip() {
@@ -466,6 +471,7 @@ export function TripEditor({ trip, username, state, refreshing }: {
             />
           </div>
           <aside className="grid gap-[0.8rem]">
+            {isOwner && <TripOfflineControl trip={trip} username={username} disabled={pending} />}
             {canEdit && (
               <TripDestinationPicker
                 username={username}

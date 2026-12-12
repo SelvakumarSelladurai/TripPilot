@@ -1,11 +1,12 @@
-import { ArrowRight, CalendarDays, Check, ListPlus, Map, Plus, Sparkles, UserPlus, X } from 'lucide-react'
-import type { SubmitEvent } from 'react'
-import { Link, useLoaderData, useNavigate, useSearchParams } from 'react-router'
+import { ArrowRight, CalendarDays, Check, UserPlus, X, HardDriveDownload, ListPlus, Map, Plus, RefreshCw, Sparkles, Trash2, WifiOff } from 'lucide-react'
+import { useEffect, useState, type SubmitEvent } from 'react'
+import { Link, useLoaderData, useNavigate, useRevalidator, useSearchParams } from 'react-router'
 
 import { tripDraftPath } from '@/features/auth/signInNavigation'
 import { useGetDestinationQuery } from '@/features/destinations/destinationsApi'
 import { withDestinationState } from '@/features/destinations/search'
 import { useDestinationRegion } from '@/features/destinations/useDestinationRegion'
+import { listOfflineTrips, removeOfflineTrip } from '@/features/trips/offlineTripsStorage'
 import { TripFailure } from '@/features/trips/TripFeedback'
 import {
   useAcceptTripInvitationMutation,
@@ -16,7 +17,8 @@ import {
 } from '@/features/trips/tripsApi'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import type { Account } from '@/types/auth'
-import { formatDateRange } from '@/utils/tripDates'
+import type { OfflineTripSnapshot } from '@/types/trips'
+import { formatDateRange, formatRefreshTimestamp } from '@/utils/tripDates'
 import {
   btnForest,
   btnNav,
@@ -31,10 +33,11 @@ import {
 } from '@/utils/ui'
 
 export function TripsPage() {
-  const { username } = useLoaderData<Account>()
+  const { username, offline: sessionOffline } = useLoaderData<Account>()
   const { state } = useDestinationRegion()
   const [params] = useSearchParams()
   const navigate = useNavigate()
+  const revalidator = useRevalidator()
   const adding = params.get('add') ?? ''
   const { currentData: destination } = useGetDestinationQuery(adding, { skip: !adding })
   const { currentData: trips, isError, error, refetch } = useGetTripsQuery(username)
@@ -48,16 +51,41 @@ export function TripsPage() {
   const [acceptInvitation, acceptState] = useAcceptTripInvitationMutation()
   const [declineInvitation, declineState] = useLeaveOrDeclineTripMutation()
   const invitationPending = acceptState.isLoading || declineState.isLoading
+  const [offlineSnapshots, setOfflineSnapshots] = useState<OfflineTripSnapshot[] | undefined>(undefined)
   usePageTitle('Your trips')
+
+  useEffect(() => {
+    let cancelled = false
+    void listOfflineTrips(username).then((snapshots) => {
+      if (!cancelled) setOfflineSnapshots(snapshots)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [username, trips])
+
+  const errorStatus = error && 'status' in error ? error.status : undefined
+  const offlineMode = Boolean(sessionOffline && !trips) || (isError && errorStatus === 'network')
+  const offlineIds = new Set((offlineSnapshots ?? []).map(({ id }) => id))
 
   function tripUrl(id: string) {
     const suffix = adding ? '?' + new URLSearchParams({ add: adding }) : ''
     return withDestinationState('/trips/' + id + suffix, state)
   }
 
+  function retryConnection() {
+    void revalidator.revalidate()
+    void refetch()
+  }
+
+  async function removeSavedDownload(id: string) {
+    await removeOfflineTrip(id, username)
+    setOfflineSnapshots((prev) => prev?.filter((entry) => entry.id !== id))
+  }
+
   async function createTrip(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (creation.isLoading) return
+    if (creation.isLoading || offlineMode) return
     const fields = new FormData(event.currentTarget)
     const title = String(fields.get('title') ?? '').trim()
     if (!title) {
@@ -84,20 +112,31 @@ export function TripsPage() {
         <div className={`${pageContainer} motion-safe:animate-fade-up`}>
           <h1>Your trips</h1>
           <p className="mt-2 text-muted">Organize destinations into day-by-day itineraries.</p>
-          <Link className={`${textLink} mt-3`} to={withDestinationState(tripDraftPath, state)}>
-            <Sparkles size={17} aria-hidden="true" /> Draft with Travel Buddy
-          </Link>
+          {!offlineMode && (
+            <Link className={`${textLink} mt-3`} to={withDestinationState(tripDraftPath, state)}>
+              <Sparkles size={17} aria-hidden="true" /> Draft with Travel Buddy
+            </Link>
+          )}
         </div>
       </header>
       <div className={`${pageContainer} ${catalogResults}`}>
-        {destination && (
+        {offlineMode && (
+          <div className={tripNotice} role="status">
+            <WifiOff size={20} aria-hidden="true" />
+            <p>You’re offline. Showing itineraries saved on this device (read-only).</p>
+            <button type="button" className={`${btnNav} ms-auto`} onClick={retryConnection}>
+              <RefreshCw size={15} aria-hidden="true" /> Try reconnecting
+            </button>
+          </div>
+        )}
+        {destination && !offlineMode && (
           <div className={tripNotice}>
             <ListPlus size={20} aria-hidden="true" />
             <p>Choose or create a trip for <strong>{destination.name_en}</strong>.</p>
             <Link className={`${textLink} ms-auto`} to={withDestinationState('/trips', state)}>Clear selection</Link>
           </div>
         )}
-        {(invitationsError || Boolean(invitations?.length)) && (
+        {!offlineMode && (invitationsError || Boolean(invitations?.length)) && (
           <section className="mb-8" aria-labelledby="trip-invitations-title">
             <h2 id="trip-invitations-title" className="flex items-center gap-2">
               <UserPlus size={21} className="shrink-0 text-brand-700" aria-hidden="true" /> Trip invitations
@@ -154,9 +193,65 @@ export function TripsPage() {
         )}
         <div className="grid grid-cols-1 items-start gap-[clamp(1.2rem,4vw,3.25rem)] min-[721px]:grid-cols-[minmax(0,1fr)_minmax(16rem,0.49fr)]">
           <section aria-labelledby="trip-list-title">
-            <h2 id="trip-list-title">Itineraries</h2>
-            {isError ? (
-              <TripFailure heading="Couldn’t load trips" status={'status' in error ? error.status : undefined} retry={refetch} />
+            <h2 id="trip-list-title">{offlineMode ? 'Saved offline itineraries' : 'Itineraries'}</h2>
+            {offlineMode ? (
+              offlineSnapshots === undefined ? (
+                <p className="mt-4 flex items-center gap-[0.6rem] rounded-panel border border-rule bg-sand p-[1.2rem] text-muted" role="status">
+                  Loading offline trips…
+                </p>
+              ) : offlineSnapshots.length ? (
+                <ul className="mt-4 grid gap-[0.8rem]">
+                  {offlineSnapshots.map((snapshot, index) => {
+                    const { trip } = snapshot
+                    const dateRange = formatDateRange(trip.start_date, trip.day_count)
+                    return (
+                      <li
+                        key={snapshot.id}
+                        style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}
+                        className="card flex flex-col gap-2 rounded-panel border border-rule bg-paper px-4 py-[0.95rem] motion-safe:animate-card-enter"
+                      >
+                        <Link
+                          className="group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-[0.85rem] text-brand-900"
+                          to={tripUrl(trip.id)}
+                        >
+                          <span className="grid size-11 place-items-center rounded-xl bg-brand-50 text-brand-700 transition-[background-color,color,transform] duration-250 group-hover:scale-105 group-hover:bg-brand-700 group-hover:text-paper">
+                            <CalendarDays size={22} aria-hidden="true" />
+                          </span>
+                          <span>
+                            <strong className="block text-[1.1rem] transition-colors duration-200 wrap-anywhere group-hover:text-brand-700">
+                              {trip.title}
+                            </strong>
+                            <small className="block text-muted">
+                              {trip.day_count} {trip.day_count === 1 ? 'day' : 'days'} · {trip.stop_count} {trip.stop_count === 1 ? 'stop' : 'stops'}
+                              {dateRange ? ` · ${dateRange}` : ''}
+                            </small>
+                            <small className="mt-0.5 block text-muted">
+                              Last refreshed <time dateTime={snapshot.refreshedAt}>{formatRefreshTimestamp(snapshot.refreshedAt)}</time>
+                            </small>
+                          </span>
+                          <ArrowRight className="transition-transform duration-200 group-hover:translate-x-1" size={19} aria-hidden="true" />
+                        </Link>
+                        <div className="flex justify-end border-t border-rule/70 pt-2">
+                          <button
+                            type="button"
+                            className={`${textLink} text-sm text-[#922e24]`}
+                            onClick={() => void removeSavedDownload(snapshot.id)}
+                          >
+                            <Trash2 size={15} aria-hidden="true" /> Remove download
+                          </button>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : (
+                <div className="mt-4 flex items-center gap-[0.6rem] rounded-panel border border-rule bg-sand p-[1.2rem] text-muted motion-safe:animate-scale-in [&>svg]:shrink-0 [&>svg]:text-brand-700">
+                  <WifiOff size={24} aria-hidden="true" />
+                  <p>No trips saved for offline viewing. Save a trip while online to read it without an internet connection.</p>
+                </div>
+              )
+            ) : isError ? (
+              <TripFailure heading="Couldn’t load trips" status={errorStatus} retry={retryConnection} />
             ) : !trips ? (
               <p className="mt-4 flex items-center gap-[0.6rem] rounded-panel border border-rule bg-sand p-[1.2rem] text-muted" role="status">
                 Loading trips…
@@ -165,6 +260,7 @@ export function TripsPage() {
               <ul className="mt-4 grid gap-[0.8rem]">
                 {trips.map((trip, index) => {
                   const dateRange = formatDateRange(trip.start_date, trip.day_count)
+                  const savedOffline = offlineIds.has(trip.id)
                   return (
                     <li key={trip.id} style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }} className="motion-safe:animate-card-enter">
                       <Link
@@ -181,6 +277,11 @@ export function TripsPage() {
                             {dateRange ? ` (${dateRange})` : ''} · {trip.stop_count} {trip.stop_count === 1 ? 'stop' : 'stops'}
                             {trip.access_role !== 'owner' && ` · Shared by @${trip.owner_username} (${trip.access_role === 'editor' ? 'Editor' : 'Viewer'})`}
                           </small>
+                          {savedOffline && (
+                            <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">
+                              <HardDriveDownload size={12} aria-hidden="true" /> Saved offline
+                            </span>
+                          )}
                         </span>
                         <ArrowRight className="transition-transform duration-200 group-hover:translate-x-1" size={19} aria-hidden="true" />
                       </Link>
@@ -197,45 +298,51 @@ export function TripsPage() {
           </section>
           <section className={`${tripPanel} block`} aria-labelledby="create-trip-title">
             <h2 className="flex items-center gap-[0.45rem] text-[1.5rem]" id="create-trip-title">New trip</h2>
-            <form className="mt-[0.9rem] grid justify-items-start gap-[0.7rem]" onSubmit={(event) => void createTrip(event)}>
-              <label className="grid w-full gap-[0.35rem] font-semibold">
-                Trip name
-                <input
-                  className={`${tripInput} w-full`}
-                  name="title"
-                  placeholder="Weekend in the Nilgiris"
-                  required
-                  maxLength={80}
-                  onInput={(event) => event.currentTarget.setCustomValidity('')}
-                />
-              </label>
-              <label className="grid w-full gap-[0.35rem] font-semibold">
-                Days
-                <input
-                  className={`${tripInput} w-24`}
-                  name="day_count"
-                  type="number"
-                  min={1}
-                  max={30}
-                  required
-                  defaultValue={1}
-                />
-              </label>
-              <label className="grid w-full gap-[0.35rem] font-semibold">
-                Start date (optional)
-                <input
-                  className={`${tripInput} w-full max-w-[13rem]`}
-                  name="start_date"
-                  type="date"
-                  min="1900-01-01"
-                  max="2100-12-31"
-                />
-              </label>
-              <button className={btnForest} type="submit" disabled={creation.isLoading}>
-                <Plus size={17} aria-hidden="true" /> {creation.isLoading ? 'Creating trip…' : 'Create trip'}
-              </button>
-              {creation.isError && <p role="alert">Couldn’t create the trip. Try again.</p>}
-            </form>
+            {offlineMode ? (
+              <p className="mt-[0.9rem] text-sm text-muted">
+                Offline viewing is read-only. Connect to the internet to create or edit trips.
+              </p>
+            ) : (
+              <form className="mt-[0.9rem] grid justify-items-start gap-[0.7rem]" onSubmit={(event) => void createTrip(event)}>
+                <label className="grid w-full gap-[0.35rem] font-semibold">
+                  Trip name
+                  <input
+                    className={`${tripInput} w-full`}
+                    name="title"
+                    placeholder="Weekend in the Nilgiris"
+                    required
+                    maxLength={80}
+                    onInput={(event) => event.currentTarget.setCustomValidity('')}
+                  />
+                </label>
+                <label className="grid w-full gap-[0.35rem] font-semibold">
+                  Days
+                  <input
+                    className={`${tripInput} w-24`}
+                    name="day_count"
+                    type="number"
+                    min={1}
+                    max={30}
+                    required
+                    defaultValue={1}
+                  />
+                </label>
+                <label className="grid w-full gap-[0.35rem] font-semibold">
+                  Start date (optional)
+                  <input
+                    className={`${tripInput} w-full max-w-[13rem]`}
+                    name="start_date"
+                    type="date"
+                    min="1900-01-01"
+                    max="2100-12-31"
+                  />
+                </label>
+                <button className={btnForest} type="submit" disabled={creation.isLoading}>
+                  <Plus size={17} aria-hidden="true" /> {creation.isLoading ? 'Creating trip…' : 'Create trip'}
+                </button>
+                {creation.isError && <p role="alert">Couldn’t create the trip. Try again.</p>}
+              </form>
+            )}
           </section>
         </div>
       </div>

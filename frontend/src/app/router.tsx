@@ -14,10 +14,10 @@ import { SavedDestinationsPage } from '@/pages/SavedDestinationsPage'
 import { SignInPage } from '@/pages/SignInPage'
 import { SignOutPage } from '@/pages/SignOutPage'
 import { StatesPage } from '@/pages/StatesPage'
-import { getCurrentAccount } from '@/services/authService'
+import { getCurrentAccount, resolveSession } from '@/services/authService'
 
 async function requireTripAccount({ request }: { request: Request }) {
-  return await getCurrentAccount(request.signal) ?? redirect(signInFor(new URL(request.url).pathname))
+  return await resolveSession(request.signal) ?? redirect(signInFor(new URL(request.url).pathname))
 }
 
 export const router = createBrowserRouter([
@@ -28,7 +28,9 @@ export const router = createBrowserRouter([
         path: 'login',
         element: <SignInPage key="login" />,
         async loader({ request }) {
-          return await getCurrentAccount(request.signal) ? redirect(afterSignIn(new URL(request.url).search)) : null
+          return await resolveSession(request.signal).catch(() => null)
+            ? redirect(afterSignIn(new URL(request.url).search))
+            : null
         },
       },
       { path: 'sign-in', loader: () => redirect('/login') },
@@ -47,7 +49,7 @@ export const router = createBrowserRouter([
       {
         path: 'sign-out',
         element: <SignOutPage />,
-        loader: ({ request }) => getCurrentAccount(request.signal),
+        loader: ({ request }) => resolveSession(request.signal).catch(() => null),
         hydrateFallbackElement: <p className="mx-auto w-full max-w-page px-gutter py-section" role="status">Checking your session…</p>,
       },
     ],
@@ -55,7 +57,7 @@ export const router = createBrowserRouter([
   {
     path: '/',
     element: <MainLayout />,
-    loader: ({ request }) => ({ account: getCurrentAccount(request.signal).catch(() => null) }),
+    loader: ({ request }) => ({ account: resolveSession(request.signal).catch(() => null) }),
     errorElement: <RouteErrorPage />,
     children: [
       {

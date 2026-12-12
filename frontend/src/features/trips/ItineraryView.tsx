@@ -1,12 +1,25 @@
-import { ArrowLeft, CheckSquare, Clock, Printer, Square } from 'lucide-react'
+import { ArrowLeft, CheckSquare, Clock, Printer, Square, WifiOff } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { BrandLogo } from '@/components/BrandLogo'
 import type { TripItinerary } from '@/types/trips'
-import { formatDateRange, formatDayDate, formatPlannedTime } from '@/utils/tripDates'
-import { btnNav, cardHover, pageContainer, textLink } from '@/utils/ui'
+import {
+  formatDateRange,
+  formatDayDate,
+  formatPlannedTime,
+  formatRefreshTimestamp,
+} from '@/utils/tripDates'
+import { btnNav, cardHover, pageContainer, textLink, tripNotice } from '@/utils/ui'
 
-export function ItineraryView({ trip, backTo }: { trip: TripItinerary; backTo?: string }) {
+export function ItineraryView({
+  trip,
+  backTo,
+  offlineRefreshedAt,
+}: {
+  trip: TripItinerary
+  backTo?: string
+  offlineRefreshedAt?: string
+}) {
   const dateRange = formatDateRange(trip.start_date, trip.day_count)
 
   return (
@@ -30,6 +43,15 @@ export function ItineraryView({ trip, backTo }: { trip: TripItinerary; backTo?: 
           {trip.day_count} {trip.day_count === 1 ? 'day' : 'days'}
           {dateRange ? ` (${dateRange})` : ''} · {trip.stop_count} {trip.stop_count === 1 ? 'stop' : 'stops'}
         </p>
+        {offlineRefreshedAt ? (
+          <div className={`${tripNotice} mt-4 mb-0 print:hidden`} role="status">
+            <WifiOff size={18} aria-hidden="true" />
+            <p>
+              Offline copy (read-only) · Last refreshed{' '}
+              <time dateTime={offlineRefreshedAt}>{formatRefreshTimestamp(offlineRefreshedAt)}</time>
+            </p>
+          </div>
+        ) : null}
       </div>
       <div className="grid gap-3 print:block">
         {trip.days.map((stops, index) => {
@@ -52,7 +74,9 @@ export function ItineraryView({ trip, backTo }: { trip: TripItinerary; backTo?: 
                     return (
                       <li className="print:break-inside-avoid" key={slug}>
                         <div className="flex flex-wrap items-baseline gap-x-2.5">
-                          <Link className={`${textLink} wrap-anywhere print:text-[#202020]`} to={'/destinations/' + slug}>{name_en}</Link>
+                          {offlineRefreshedAt ? <span>{name_en}</span> : (
+                            <Link className={`${textLink} wrap-anywhere print:text-[#202020]`} to={'/destinations/' + slug}>{name_en}</Link>
+                          )}
                           {formattedTime && (
                             <span className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 print:text-[#202020]">
                               <Clock size={13} aria-hidden="true" /> {formattedTime}

@@ -261,6 +261,15 @@ public resolver returns the title, day and stop counts, optional start date, ord
 links keep the token in the URL fragment and the browser sends it to the resolver in the request
 body. Responses use `Cache-Control: no-store`.
 
+### Offline itinerary access
+
+Open a trip you own and select **Save for offline** to store a private, read-only snapshot in browser
+`IndexedDB` alongside the static application shell cached by `/sw.js`. When the device is offline
+or in airplane mode, **Your trips**, `/trips/{id}`, and `/trips/{id}/print` render saved days,
+dates, stops, notes, and the **Last refreshed** timestamp without prefetching OpenStreetMap tiles
+or queuing edits. Downloads can be refreshed or removed individually and are cleared automatically
+when you sign out, your session expires (`401`), or you sign in as another account.
+
 ## Database migrations and catalog
 
 On startup, the backend runs the SQL files in `backend/app/db/migrations/` in filename order.
@@ -450,3 +459,4 @@ trippilot/
 - **Phase 13** — trip dates, stop details, and checklists ✅
 - **Phase 14** — OpenRouteService road routes and travel estimates ✅
 - **Phase 15** — collaborative trip planning with invitations, roles, and revocation ✅
+- **Phase 16** — read-only offline itinerary access on device ✅
