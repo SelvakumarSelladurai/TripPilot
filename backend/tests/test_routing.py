@@ -148,6 +148,20 @@ def test_compute_trip_route_queries_ors_geojson_and_caches_legs(
     assert second == first
     assert len(requests) == 1
 
+    # A different profile for the same coordinates must miss the car route cache.
+    profiles = {(1, "coimbatore", 1, "chennai"): "cycling-regular"}
+    cycling = asyncio.run(
+        routing.compute_trip_route(trip, settings=settings, profiles_by_leg=profiles)
+    )
+    assert len(requests) == 2
+    assert requests[-1].url.path.endswith("/cycling-regular/geojson")
+    assert cycling.legs[0].distance_meters == pytest.approx(497250.4)
+    assert (
+        asyncio.run(routing.compute_trip_route(trip, settings=settings, profiles_by_leg=profiles))
+        == cycling
+    )
+    assert len(requests) == 2
+
 
 def test_compute_trip_route_splits_batch_when_island_leg_fails(
     monkeypatch: pytest.MonkeyPatch,

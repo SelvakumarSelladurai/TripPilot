@@ -2,7 +2,7 @@ import { ArrowLeft, CheckSquare, Clock, Printer, Square, WifiOff } from 'lucide-
 import { Link } from 'react-router'
 
 import { BrandLogo } from '@/components/BrandLogo'
-import type { TripItinerary } from '@/types/trips'
+import type { OfflineTripSnapshot, TripItinerary } from '@/types/trips'
 import {
   formatDateRange,
   formatDayDate,
@@ -11,14 +11,18 @@ import {
 } from '@/utils/tripDates'
 import { btnNav, cardHover, pageContainer, textLink, tripNotice } from '@/utils/ui'
 
+import { JourneySummary } from './JourneySummary'
+
 export function ItineraryView({
   trip,
   backTo,
   offlineRefreshedAt,
+  journey,
 }: {
   trip: TripItinerary
   backTo?: string
   offlineRefreshedAt?: string
+  journey?: OfflineTripSnapshot['journey']
 }) {
   const dateRange = formatDateRange(trip.start_date, trip.day_count)
 
@@ -53,6 +57,7 @@ export function ItineraryView({
           </div>
         ) : null}
       </div>
+      {journey && <JourneySummary totals={journey.totals} fuel={journey.fuel} />}
       <div className="grid gap-3 print:block">
         {trip.days.map((stops, index) => {
           const dayDate = formatDayDate(trip.start_date, index)

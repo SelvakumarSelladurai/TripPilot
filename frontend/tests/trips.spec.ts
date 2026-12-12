@@ -64,8 +64,8 @@ test('plans a trip from saved places and guides, reorders and moves stops, and p
   await expect(itinerary.getByRole('link')).toHaveText(['New Delhi'])
   await expect(routeMap.getByTitle('2. New Delhi · Day 2', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Day 2 only' }).click()
-  await expect(routeMap.getByTitle('1. New Delhi · Day 2', { exact: true })).toBeVisible()
-  await expect(routeMap.locator('path.leaflet-interactive')).toHaveCount(0)
+  await expect(routeMap.getByTitle('2. New Delhi · Day 2', { exact: true })).toBeVisible()
+  await expect(routeMap.locator('path.leaflet-interactive')).toHaveCount(1)
   await page.getByRole('button', { name: 'Whole trip' }).click()
 
   await page.reload()

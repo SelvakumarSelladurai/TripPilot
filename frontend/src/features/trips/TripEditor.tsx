@@ -476,6 +476,8 @@ export function TripEditor({ trip, username, state, refreshing }: {
               tripId={trip.id}
               username={username}
               revision={trip.revision}
+              canEdit={canEdit}
+              pending={pending}
             />
             <TripChecklist
               items={trip.checklist}

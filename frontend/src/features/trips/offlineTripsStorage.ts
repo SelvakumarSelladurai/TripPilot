@@ -138,8 +138,12 @@ export function syncOfflineAccount(username: string) {
   })
 }
 
-export async function saveOfflineTrip(username: string, trip: TripDetail): Promise<OfflineTripSnapshot> {
-  const snapshot = { id: trip.id, username, refreshedAt: new Date().toISOString(), trip }
+export async function saveOfflineTrip(
+  username: string,
+  trip: TripDetail,
+  journey?: OfflineTripSnapshot['journey'],
+): Promise<OfflineTripSnapshot> {
+  const snapshot = { id: trip.id, username, refreshedAt: new Date().toISOString(), trip, journey }
   await transaction('readwrite', async (trips, meta) => {
     // A delayed save must never restore a signed-out or replaced account.
     if ((await readAccount(meta))?.username !== username) throw new Error('Account changed')

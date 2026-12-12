@@ -292,6 +292,7 @@ test('a denied refresh removes the shared download from an offline print tab', a
   await page.route('**/api/auth/me', (route) => route.fulfill({ json: { username: 'traveler' } }))
   await page.route('**/api/trips', (route) => route.fulfill({ json: [trip] }))
   await page.route(`**/api/trips/${id}`, (route) => route.fulfill({ json: trip }))
+  await page.route(`**/api/trips/${id}/route?*`, (route) => route.fulfill({ json: { legs: [] } }))
   await page.goto(`/trips/${id}`)
   await page.getByRole('button', { name: 'Save for offline' }).click()
   await expect(page.getByText('Saved on this device (read-only)')).toBeVisible()

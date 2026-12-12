@@ -9,6 +9,7 @@ from psycopg import Connection, sql
 from psycopg.rows import DictRow, dict_row
 
 from app.db.database import Database
+from app.schemas.transport import TransportUpdate
 from app.schemas.trips import TripChecklistItem, TripStopInput
 
 MAX_COLLABORATORS_PER_TRIP = 50
@@ -181,13 +182,29 @@ def _read_itinerary(
         ).fetchone()
 
 
-def get_trip(db: Database, account_id: int, trip_id: UUID) -> DictRow | None:
+def get_trip(
+    db: Database, account_id: int, trip_id: UUID, *, include_transport: bool = False
+) -> DictRow | None:
+    transport = (
+        sql.SQL("""
+        , (SELECT (to_jsonb(settings) - 'trip_id') || jsonb_build_object(
+            'overrides', COALESCE((
+                SELECT jsonb_agg(to_jsonb(leg) - 'trip_id'
+                                 ORDER BY leg.from_day, leg.from_slug, leg.to_day, leg.to_slug)
+                FROM trip_transport_legs AS leg WHERE leg.trip_id = t.id
+            ), '[]'::jsonb)
+        ) FROM trip_transport_settings AS settings WHERE settings.trip_id = t.id) AS transport
+        """)
+        if include_transport
+        else sql.SQL("")
+    )
     return _read_itinerary(
         db,
         select_extra=sql.SQL(
             ", CASE WHEN t.account_id = %s THEN 'owner' ELSE tc.role END AS access_role"
             ", owner.username AS owner_username"
-        ),
+        )
+        + transport,
         joins=sql.SQL(
             "JOIN accounts AS owner ON owner.id = t.account_id "
             "LEFT JOIN trip_collaborators AS tc "
@@ -320,18 +337,9 @@ def replace_trip(
         if row is None:
             return "missing"
         current_revision, owner_id, current_start_date = row
-        if owner_id != account_id:
-            collab = conn.execute(
-                """
-                SELECT role FROM trip_collaborators
-                WHERE trip_id = %s AND account_id = %s AND status = 'accepted'
-                """,
-                (trip_id, account_id),
-            ).fetchone()
-            if collab is None:
-                return "missing"
-            if collab[0] != "editor":
-                return "forbidden"
+        access = _trip_edit_access(conn, trip_id, owner_id, account_id)
+        if access != "ok":
+            return access
         if current_revision != revision:
             return "stale"
 
@@ -350,9 +358,119 @@ def replace_trip(
         )
         conn.execute("DELETE FROM trip_stops WHERE trip_id = %s", (trip_id,))
         _insert_stops(conn, trip_id, days, destinations)
+        conn.execute(
+            """
+            DELETE FROM trip_transport_legs AS leg WHERE leg.trip_id = %s
+            AND NOT EXISTS (
+                SELECT 1 FROM (SELECT s.day AS from_day, d.slug AS from_slug,
+                       lead(s.day) OVER itinerary AS to_day, lead(d.slug) OVER itinerary AS to_slug
+                FROM trip_stops AS s JOIN destinations AS d ON d.id = s.destination_id
+                WHERE s.trip_id = %s WINDOW itinerary AS (ORDER BY s.day, s.position)) AS adjacent
+                WHERE (leg.from_day, leg.from_slug, leg.to_day, leg.to_slug) =
+                      (adjacent.from_day, adjacent.from_slug, adjacent.to_day, adjacent.to_slug)
+            )
+            """,
+            (trip_id, trip_id),
+        )
         if checklist is not None:
             conn.execute("DELETE FROM trip_checklist_items WHERE trip_id = %s", (trip_id,))
             _insert_checklist(conn, trip_id, checklist)
+        return "updated"
+
+
+def _trip_edit_access(
+    conn: Connection, trip_id: UUID, owner_id: int, account_id: int
+) -> Literal["ok", "missing", "forbidden"]:
+    if owner_id == account_id:
+        return "ok"
+    collab = conn.execute(
+        """
+        SELECT role FROM trip_collaborators
+        WHERE trip_id = %s AND account_id = %s AND status = 'accepted'
+        """,
+        (trip_id, account_id),
+    ).fetchone()
+    if collab is None:
+        return "missing"
+    return "ok" if collab[0] == "editor" else "forbidden"
+
+
+def replace_transport(
+    db: Database, account_id: int, trip_id: UUID, update: TransportUpdate
+) -> Literal["updated", "missing", "forbidden", "stale", "invalid_leg"]:
+    with db.connection() as conn:
+        row = conn.execute(
+            "SELECT revision, account_id FROM trips WHERE id = %s FOR UPDATE",
+            (trip_id,),
+        ).fetchone()
+        if row is None:
+            return "missing"
+        access = _trip_edit_access(conn, trip_id, row[1], account_id)
+        if access != "ok":
+            return access
+        if row[0] != update.revision:
+            return "stale"
+        adjacent = conn.execute(
+            """
+            SELECT s.day AS from_day, d.slug AS from_slug,
+                       lead(s.day) OVER itinerary AS to_day, lead(d.slug) OVER itinerary AS to_slug
+                FROM trip_stops AS s JOIN destinations AS d ON d.id = s.destination_id
+                WHERE s.trip_id = %s WINDOW itinerary AS (ORDER BY s.day, s.position)
+            """,
+            (trip_id,),
+        ).fetchall()
+        if {leg.key for leg in update.overrides} - set(adjacent):
+            return "invalid_leg"
+        conn.execute(
+            """
+            INSERT INTO trip_transport_settings
+                (trip_id, mode, vehicle_name, fuel_type, efficiency, energy_price, travelers,
+                 tolls, parking)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (trip_id) DO UPDATE SET
+                mode = EXCLUDED.mode, vehicle_name = EXCLUDED.vehicle_name,
+                fuel_type = EXCLUDED.fuel_type, efficiency = EXCLUDED.efficiency,
+                energy_price = EXCLUDED.energy_price, travelers = EXCLUDED.travelers,
+                tolls = EXCLUDED.tolls, parking = EXCLUDED.parking
+            """,
+            (
+                trip_id,
+                update.mode,
+                update.vehicle_name,
+                update.fuel_type,
+                update.efficiency,
+                update.energy_price,
+                update.travelers,
+                update.tolls,
+                update.parking,
+            ),
+        )
+        conn.execute("DELETE FROM trip_transport_legs WHERE trip_id = %s", (trip_id,))
+        if update.overrides:
+            with conn.cursor() as cursor:
+                cursor.executemany(
+                    """
+                    INSERT INTO trip_transport_legs
+                        (trip_id, from_day, from_slug, to_day, to_slug, mode, distance_km,
+                         duration_minutes, fare_per_person)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    """,
+                    [
+                        (
+                            trip_id,
+                            *leg.key,
+                            leg.mode,
+                            leg.distance_km,
+                            leg.duration_minutes,
+                            leg.fare_per_person,
+                        )
+                        for leg in update.overrides
+                    ],
+                )
+        conn.execute(
+            "UPDATE trips SET revision = revision + 1, updated_at = now() WHERE id = %s",
+            (trip_id,),
+        )
         return "updated"
 
 

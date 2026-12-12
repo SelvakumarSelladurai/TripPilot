@@ -211,6 +211,34 @@ Trip mutations require `X-TripPilot-Auth: 1`. Each itinerary supports up to 30 d
 Updates are atomic and return HTTP 409 if another request has already updated the submitted
 revision.
 
+### Journey estimates and vehicles
+
+On a trip, use **Default transport** and **Vehicle and costs** to save the usual mode, fuel type,
+efficiency, unit price, travelers, and planned tolls or parking. Use **Edit segment** for a
+different mode, manual distance or duration, or a per-traveler bus or train fare. Owners and
+accepted editors can save changes. Viewers can read the private plan. Public share links do
+not include transport data. Saved offline itineraries show the journey summary from download.
+
+On HTTPS or localhost, set `ROUTING_ORS_ENABLED=true` and `ROUTING_ORS_API_KEY` in the backend
+environment (or Compose `.env`) and recreate the backend to enable provider routes. Car, cycling,
+and walking use their own OpenRouteService profiles. Motorcycle, bus, and train accept manual
+estimates. If coordinates are available when routing fails or is disabled, the fallback shows
+straight-line distance. Distance-based fuel costs use a routed or entered distance. Travel time
+uses the provider duration or a manual entry. Provider time
+excludes live traffic, stops, and overnight stays.
+
+A journey between days belongs to the arrival day. Tolls and parking are trip-level expenses
+shown in the whole-trip view. Fuel or energy = route distance ÷ efficiency. Costs use user-entered
+prices in INR and are rounded to paise per leg before summation. The displayed totals identify
+straight-line distances and missing values. Editing the itinerary removes overrides for pairs
+of stops that no longer occur consecutively on their recorded days.
+
+| Endpoint | Behavior |
+| --- | --- |
+| `GET /api/trips/{id}/route?journey=true` | Read route geometry, labeled estimates, mode totals, and costs. Optional `day` filters by arrival day. |
+| `GET /api/trips/{id}/transport` | Read the default vehicle and leg overrides. |
+| `PUT /api/trips/{id}/transport` | Replace transport settings and overrides using the trip’s current revision. |
+
 ### Draft a trip with Travel Buddy
 
 Ask Buddy for an itinerary, such as “Plan a 3-day Kerala trip using my saved places,” then
@@ -474,3 +502,4 @@ trippilot/
 - **Phase 16** — read-only offline itinerary access on device ✅
 - **Phase 17** — shared offline itineraries and access checks on reconnect ✅
 - **Phase 18** — in-trip destination search and quick add ✅
+- **Phase 19** — transport selection, distance, travel time, and trip cost estimates ✅

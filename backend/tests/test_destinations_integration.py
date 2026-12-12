@@ -144,6 +144,8 @@ def test_concurrent_and_repeated_startups_keep_exact_catalog(
             ("0007_buddy_conversations.sql",),
             ("0008_trip_details_checklists.sql",),
             ("0009_trip_collaborators.sql",),
+            ("0010_trip_transport.sql",),
+            ("0011_trip_transport_optional_fare.sql",),
         ]
 
 

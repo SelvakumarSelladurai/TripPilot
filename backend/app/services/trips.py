@@ -5,6 +5,7 @@ from psycopg.rows import DictRow
 
 from app.db.database import Database
 from app.repositories import trips
+from app.schemas.transport import TransportSettings, TransportUpdate
 from app.schemas.trips import (
     CollaboratorInvite,
     CollaboratorRoleUpdate,
@@ -81,6 +82,10 @@ def get_trip(db: Database, account_id: int, trip_id: UUID) -> TripDetail | None:
     row = trips.get_trip(db, account_id, trip_id)
     if row is None:
         return None
+    return _trip_detail(row)
+
+
+def _trip_detail(row: DictRow) -> TripDetail:
     return TripDetail.model_validate(
         {
             **_itinerary_fields(row, include_notes=True, include_checklist=True),
@@ -90,6 +95,19 @@ def get_trip(db: Database, account_id: int, trip_id: UUID) -> TripDetail | None:
             "owner_username": row["owner_username"],
         }
     )
+
+
+def get_trip_transport(
+    db: Database, account_id: int, trip_id: UUID
+) -> tuple[TripDetail, TransportSettings] | None:
+    row = trips.get_trip(db, account_id, trip_id, include_transport=True)
+    if row is None:
+        return None
+    return _trip_detail(row), TransportSettings.model_validate(row["transport"] or {})
+
+
+def update_transport(db: Database, account_id: int, trip_id: UUID, update: TransportUpdate):
+    return trips.replace_transport(db, account_id, trip_id, update)
 
 
 def get_shared_trip(db: Database, token: str) -> TripItinerary | None:

@@ -18,14 +18,15 @@ import {
   revokeTripCollaborator,
   updateTrip,
   updateTripCollaboratorRole,
+  updateTripTransport,
 } from '@/services/tripService'
+import type { JourneyRoute, TransportSettings } from '@/types/transport'
 import type {
   CollaboratorRole,
   TripCollaborator,
   TripCreate,
   TripDetail,
   TripInvitation,
-  TripRoadRoute,
   TripShare,
   TripSummary,
   TripUpdate,
@@ -103,9 +104,18 @@ export const tripsApi = createApi({
       },
       providesTags: (_, __, key) => [tripTag(key)],
     }),
-    getTripRoute: build.query<TripRoadRoute, TripKey & { revision: number; day?: number }>({
-      queryFn: ({ id, day }, { signal }) => request(() => fetchTripRoute(id, signal, day)),
+    getTripRoute: build.query<JourneyRoute, TripKey & { revision: number; day?: number }>({
+      queryFn: async ({ id, username, day }, { signal }) => {
+        const result = await request(() => fetchTripRoute(id, signal, day))
+        if (result.error?.status === 403 || result.error?.status === 404) await removeOfflineTrip(id, username)
+        return result
+      },
       providesTags: (_, __, key) => [tripRouteTag(key)],
+    }),
+    updateTripTransport: build.mutation<null, TripKey & { plan: TransportSettings & { revision: number } }>({
+      queryFn: ({ id, plan }, { signal }) => command(() => updateTripTransport(id, plan, signal)),
+      invalidatesTags: (_, error, key) => !error || error.status === 409 || error.status === 403 || error.status === 404
+        ? [tripTag(key), tripRouteTag(key), listTag(key.username)] : [],
     }),
     createTrip: build.mutation<TripSummary, { username: string; plan: TripCreate }>({
       queryFn: ({ plan }, { signal }) => request(() => createTrip(plan, signal)),
@@ -172,6 +182,8 @@ export const {
   useGetTripQuery,
   useLazyGetTripQuery,
   useGetTripRouteQuery,
+  useLazyGetTripRouteQuery,
+  useUpdateTripTransportMutation,
   useCreateTripMutation,
   useUpdateTripMutation,
   useDeleteTripMutation,

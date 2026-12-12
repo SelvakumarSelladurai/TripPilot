@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
 from app.api.account_access import AccountRoute, CurrentAccountDep, require_auth_header
 from app.api.deps import DatabaseDep, SettingsDep
+from app.schemas.transport import JourneyRoute, TransportSettings, TransportUpdate
 from app.schemas.trip_drafts import TripDraft, TripDraftNeedsInput, TripDraftRequest
 from app.schemas.trip_routes import TripRoadRoute
 from app.schemas.trips import (
@@ -21,6 +22,7 @@ from app.schemas.trips import (
 )
 from app.services import trips as service
 from app.services.destinations import DestinationCatalogUnavailable
+from app.services.journeys import compute_journey
 from app.services.routing import compute_trip_route
 from app.services.trip_drafts import draft_trip
 
@@ -100,11 +102,49 @@ async def get_trip_route(
     account: CurrentAccountDep,
     settings: SettingsDep,
     day: int | None = Query(default=None, ge=1, le=30),
-) -> TripRoadRoute:
+    journey: bool = Query(default=False, description="Include transport, estimates and costs"),
+) -> JourneyRoute | TripRoadRoute:
+    if journey:
+        plan = service.get_trip_transport(db, account.id, trip_id)
+        if plan is None:
+            raise HTTPException(404, "Trip not found")
+        trip, transport = plan
+        return await compute_journey(trip, transport, settings, day)
     trip = service.get_trip(db, account.id, trip_id)
     if trip is None:
         raise HTTPException(404, "Trip not found")
     return await compute_trip_route(trip, settings=settings, day=day)
+
+
+@router.get("/{trip_id}/transport", summary="Read the current private transport settings")
+def get_trip_transport(
+    trip_id: UUID, db: DatabaseDep, account: CurrentAccountDep
+) -> TransportSettings:
+    plan = service.get_trip_transport(db, account.id, trip_id)
+    if plan is None:
+        raise HTTPException(404, "Trip not found")
+    return plan[1]
+
+
+@router.put(
+    "/{trip_id}/transport",
+    status_code=204,
+    response_class=Response,
+    summary="Replace the transport plan using the current trip revision",
+    dependencies=[Depends(require_auth_header)],
+)
+def update_trip_transport(
+    trip_id: UUID, update: TransportUpdate, db: DatabaseDep, account: CurrentAccountDep
+) -> None:
+    match service.update_transport(db, account.id, trip_id, update):
+        case "missing":
+            raise HTTPException(404, "Trip not found")
+        case "forbidden":
+            raise HTTPException(403, "You have view-only access to this trip")
+        case "stale":
+            raise HTTPException(409, "Trip changed. Reload before editing.")
+        case "invalid_leg":
+            raise HTTPException(422, "Transport overrides must match consecutive itinerary stops")
 
 
 @router.put(

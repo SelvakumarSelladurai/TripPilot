@@ -1,7 +1,7 @@
 import { CheckCircle2, HardDriveDownload, RefreshCw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 
-import { useLazyGetTripQuery } from '@/features/trips/tripsApi'
+import { useLazyGetTripQuery, useLazyGetTripRouteQuery } from '@/features/trips/tripsApi'
 import type { TripDetail } from '@/types/trips'
 import { formatRefreshTimestamp } from '@/utils/tripDates'
 import { btnNav, tripPanel } from '@/utils/ui'
@@ -23,6 +23,7 @@ export function TripOfflineControl({
   disabled?: boolean
 }) {
   const [loadTrip] = useLazyGetTripQuery()
+  const [loadRoute] = useLazyGetTripRouteQuery()
   const snapshot = useOfflineSnapshot(username, trip.id)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -35,7 +36,16 @@ export function TripOfflineControl({
       await ensureOfflineAppShellReady()
       // Never create a new download from stale editor props after access changes.
       const latest = await loadTrip({ username, id: trip.id }).unwrap()
-      await saveOfflineTrip(username, latest)
+      let journey = snapshot?.trip.revision === latest.revision ? snapshot.journey : undefined
+      const route = await loadRoute({ username, id: trip.id, revision: latest.revision }, true)
+      const status = route.error && 'status' in route.error ? route.error.status : undefined
+      if (status === 401 || status === 403 || status === 404) {
+        throw new Error('Trip access changed')
+      }
+      if (route.data?.revision === latest.revision && route.data.summary && route.data.transport) {
+        journey = { totals: route.data.summary, fuel: route.data.transport.fuel_type }
+      }
+      await saveOfflineTrip(username, latest, journey)
     } catch {
       setError('Couldn’t save this trip. Check your connection and device storage, then try again.')
     } finally {

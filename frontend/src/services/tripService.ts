@@ -1,5 +1,6 @@
 import { apiRequest } from '@/services/apiClient'
 import { authHeaders } from '@/services/authService'
+import type { JourneyRoute, TransportSettings } from '@/types/transport'
 import type {
   CollaboratorRole,
   TripCollaborator,
@@ -9,7 +10,6 @@ import type {
   TripDraftResponse,
   TripInvitation,
   TripItinerary,
-  TripRoadRoute,
   TripShare,
   TripShareUpdate,
   TripSummary,
@@ -43,8 +43,13 @@ export function fetchTrip(id: string, signal: AbortSignal) {
 }
 
 export function fetchTripRoute(id: string, signal: AbortSignal, day?: number) {
-  const query = day !== undefined ? `?day=${encodeURIComponent(String(day))}` : ''
-  return apiRequest<TripRoadRoute>(tripPath(id) + '/route' + query, { signal })
+  const query = new URLSearchParams({ journey: 'true' })
+  if (day !== undefined) query.set('day', String(day))
+  return apiRequest<JourneyRoute>(tripPath(id) + '/route?' + query, { signal })
+}
+
+export function updateTripTransport(id: string, body: TransportSettings & { revision: number }, signal: AbortSignal) {
+  return apiRequest<void>(tripPath(id) + '/transport', { method: 'PUT', headers: authHeaders, body, signal })
 }
 
 export function createTrip(body: TripCreate, signal: AbortSignal) {

@@ -15,6 +15,7 @@ from typing import Any
 import httpx2
 
 from app.core.config import Settings
+from app.schemas.transport import LegKey
 from app.schemas.trip_routes import TripRoadRoute, TripRouteLeg
 from app.schemas.trips import TripDetail
 
@@ -50,7 +51,7 @@ class _CachedSegment:
 
 
 _cache_lock = threading.Lock()
-_segment_cache: OrderedDict[tuple[str, str], _CachedSegment] = OrderedDict()
+_segment_cache: OrderedDict[tuple, _CachedSegment] = OrderedDict()
 
 
 @lru_cache(maxsize=1)
@@ -67,8 +68,7 @@ def clear_route_cache() -> None:
         _segment_cache.clear()
 
 
-def _get_cached_segment(from_slug: str, to_slug: str) -> _CachedSegment | None:
-    key = (from_slug, to_slug)
+def _get_cached_segment(key: tuple) -> _CachedSegment | None:
     now = time.monotonic()
     with _cache_lock:
         entry = _segment_cache.get(key)
@@ -82,14 +82,12 @@ def _get_cached_segment(from_slug: str, to_slug: str) -> _CachedSegment | None:
 
 
 def _store_cached_segment(
-    from_slug: str,
-    to_slug: str,
+    key: tuple,
     *,
     distance_meters: float,
     duration_seconds: float,
     geometry: list[tuple[float, float]],
 ) -> None:
-    key = (from_slug, to_slug)
     entry = _CachedSegment(
         distance_meters=distance_meters,
         duration_seconds=duration_seconds,
@@ -309,7 +307,9 @@ async def _query_ors(
     return _BatchOutcome(segments=parsed, allow_per_leg_fallback=False, abort_provider=False)
 
 
-def _group_contiguous_runs(leg_indices: list[int], pairs: list[_LegPair]) -> list[list[int]]:
+def _group_contiguous_runs(
+    leg_indices: list[int], pairs: list[_LegPair], profiles: list[str | None]
+) -> list[list[int]]:
     if not leg_indices:
         return []
     runs: list[list[int]] = [[leg_indices[0]]]
@@ -317,7 +317,8 @@ def _group_contiguous_runs(leg_indices: list[int], pairs: list[_LegPair]) -> lis
         prev_pair = pairs[runs[-1][-1]]
         curr_pair = pairs[leg_idx]
         if (
-            prev_pair.to_stop.index == curr_pair.from_stop.index
+            profiles[runs[-1][-1]] == profiles[leg_idx]
+            and prev_pair.to_stop.index == curr_pair.from_stop.index
             and len(runs[-1]) + 1 < _MAX_WAYPOINTS_PER_REQUEST
         ):
             runs[-1].append(leg_idx)
@@ -327,9 +328,35 @@ def _group_contiguous_runs(leg_indices: list[int], pairs: list[_LegPair]) -> lis
 
 
 async def compute_trip_route(
-    trip: TripDetail, *, settings: Settings, day: int | None = None
+    trip: TripDetail,
+    *,
+    settings: Settings,
+    day: int | None = None,
+    profiles_by_leg: dict[LegKey, str | None] | None = None,
 ) -> TripRoadRoute:
-    pairs = _extract_leg_pairs(trip, day)
+    pairs = _extract_leg_pairs(trip, day if profiles_by_leg is None else None)
+    if profiles_by_leg is not None and day is not None:
+        pairs = [pair for pair in pairs if pair.to_stop.day == day]
+    profiles = [
+        "driving-car"
+        if profiles_by_leg is None
+        else profiles_by_leg.get(
+            (pair.from_stop.day, pair.from_stop.slug, pair.to_stop.day, pair.to_stop.slug)
+        )
+        for pair in pairs
+    ]
+    base_url = settings.routing_ors_base_url.rstrip("/")
+    cache_keys = [
+        (
+            base_url,
+            profile,
+            pair.from_stop.latitude,
+            pair.from_stop.longitude,
+            pair.to_stop.latitude,
+            pair.to_stop.longitude,
+        )
+        for pair, profile in zip(pairs, profiles, strict=True)
+    ]
     api_key = settings.routing_ors_api_key.get_secret_value().strip()
     if not settings.routing_ors_enabled or not api_key:
         return TripRoadRoute(
@@ -345,6 +372,8 @@ async def compute_trip_route(
     uncached_indices: list[int] = []
 
     for idx, pair in enumerate(pairs):
+        if profiles[idx] is None:
+            continue
         if pair.from_stop.slug == pair.to_stop.slug or (
             pair.from_stop.latitude == pair.to_stop.latitude
             and pair.from_stop.longitude == pair.to_stop.longitude
@@ -355,7 +384,7 @@ async def compute_trip_route(
             )
             continue
 
-        cached = _get_cached_segment(pair.from_stop.slug, pair.to_stop.slug)
+        cached = _get_cached_segment(cache_keys[idx])
         if cached is not None:
             results[idx] = _ok_leg(
                 pair,
@@ -367,8 +396,7 @@ async def compute_trip_route(
             uncached_indices.append(idx)
 
     if uncached_indices:
-        endpoint = f"{settings.routing_ors_base_url.rstrip('/')}/v2/directions/driving-car/geojson"
-        runs = _group_contiguous_runs(uncached_indices, pairs)
+        runs = _group_contiguous_runs(uncached_indices, pairs, profiles)
         try:
             async with asyncio.timeout(settings.routing_ors_timeout_seconds):
                 async with _build_http_client(settings.routing_ors_timeout_seconds) as client:
@@ -376,6 +404,8 @@ async def compute_trip_route(
                     for run_leg_indices in runs:
                         if abort:
                             break
+                        profile = profiles[run_leg_indices[0]]
+                        endpoint = f"{base_url}/v2/directions/{profile}/geojson"
                         stops = [pairs[run_leg_indices[0]].from_stop] + [
                             pairs[i].to_stop for i in run_leg_indices
                         ]
@@ -388,8 +418,7 @@ async def compute_trip_route(
                             ):
                                 pair = pairs[leg_idx]
                                 _store_cached_segment(
-                                    pair.from_stop.slug,
-                                    pair.to_stop.slug,
+                                    cache_keys[leg_idx],
                                     distance_meters=dist,
                                     duration_seconds=dur,
                                     geometry=geom,
@@ -418,8 +447,7 @@ async def compute_trip_route(
                                 if single.segments is not None:
                                     dist, dur, geom = single.segments[0]
                                     _store_cached_segment(
-                                        pair.from_stop.slug,
-                                        pair.to_stop.slug,
+                                        cache_keys[leg_idx],
                                         distance_meters=dist,
                                         duration_seconds=dur,
                                         geometry=geom,

@@ -42,6 +42,7 @@ export function TripPrintPage() {
           trip={snapshot.trip}
           backTo={`/trips/${snapshot.id}${search}`}
           offlineRefreshedAt={snapshot.refreshedAt}
+          journey={snapshot.journey}
         />
       )
     }

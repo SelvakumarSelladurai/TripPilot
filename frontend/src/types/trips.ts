@@ -1,3 +1,5 @@
+import type { FuelType, JourneyTotals } from './transport'
+
 interface TripOverview {
   title: string
   day_count: number
@@ -49,6 +51,7 @@ export interface OfflineTripSnapshot {
   username: string
   refreshedAt: string
   trip: TripDetail
+  journey?: { totals: JourneyTotals; fuel: FuelType }
 }
 
 export interface TripShare {

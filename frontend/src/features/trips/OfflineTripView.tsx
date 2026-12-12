@@ -11,6 +11,8 @@ import {
 } from '@/utils/tripDates'
 import { btnNav, catalogHeader, catalogResults, pageContainer, textLink, tripNotice, tripPanel } from '@/utils/ui'
 
+import { JourneySummary } from './JourneySummary'
+
 function formatRegionSlug(slug: string): string {
   return slug
     .split('-')
@@ -77,6 +79,11 @@ export function OfflineTripView({
           </p>
         </div>
 
+        {snapshot.journey && (
+          <section className="mb-4 overflow-hidden rounded-panel border border-rule" aria-label="Saved journey estimates">
+            <JourneySummary totals={snapshot.journey.totals} fuel={snapshot.journey.fuel} />
+          </section>
+        )}
         <div className="grid gap-4">
           {trip.days.map((stops, dayIndex) => {
             const dayDate = formatDayDate(trip.start_date, dayIndex)

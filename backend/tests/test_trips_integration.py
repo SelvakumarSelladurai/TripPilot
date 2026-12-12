@@ -628,3 +628,139 @@ def test_collaborative_planning_roles_stale_edits_and_revocation(
             assert owner.get(collabs).json() == []
     finally:
         owner.cookies.clear()
+
+
+def test_transport_settings_permissions_revision_and_leg_cleanup(
+    catalog_client: TestClient, catalog_settings: Settings
+) -> None:
+    from psycopg.errors import CheckViolation
+
+    owner = catalog_client
+    sign_in(owner, "transport_owner")
+    try:
+        created = owner.post(
+            TRIPS,
+            json={"title": "Travel plan", "day_count": 2, "days": [["ooty"], ["kanchipuram"]]},
+            headers=HEADERS,
+        )
+        assert created.status_code == 201
+        trip_id = created.json()["id"]
+        path = f"{TRIPS}/{trip_id}"
+        transport = f"{path}/transport"
+        assert owner.get(transport).json()["mode"] == "car"
+        override = {
+            "from_day": 1,
+            "from_slug": "ooty",
+            "to_day": 2,
+            "to_slug": "kanchipuram",
+            "mode": "bus",
+            "distance_km": "490.50",
+            "duration_minutes": 550,
+            "fare_per_person": "625",
+        }
+        payload = {"revision": 1, "travelers": 2, "overrides": [override]}
+        assert owner.put(transport, json=payload).status_code == 403
+        assert (
+            owner.put(transport, json={**payload, "travelers": 0}, headers=HEADERS).status_code
+            == 422
+        )
+        assert (
+            owner.put(
+                transport,
+                json={
+                    **payload,
+                    "overrides": [{**override, "from_slug": "chennai"}],
+                },
+                headers=HEADERS,
+            ).status_code
+            == 422
+        )
+        assert owner.put(transport, json=payload, headers=HEADERS).status_code == 204
+        assert owner.put(transport, json=payload, headers=HEADERS).status_code == 409
+        assert owner.get(path).json()["revision"] == 2
+        day = owner.get(f"{path}/route?journey=true&day=2")
+        assert day.status_code == 200
+        assert day.headers["cache-control"] == "no-store"
+        assert day.json()["legs"][0]["distance_source"] == "manual"
+        assert day.json()["summary"]["total_cost"] == "1250.00"
+        assert owner.get(f"{path}/route?journey=true&day=1").json()["legs"] == []
+
+        with TestClient(create_app(catalog_settings)) as guest:
+            assert guest.get(transport).status_code == 401
+            sign_in(guest, "transport_guest")
+            assert guest.get(transport).status_code == 404
+            assert (
+                owner.post(
+                    f"{path}/collaborators",
+                    json={"username": "transport_guest", "role": "viewer"},
+                    headers=HEADERS,
+                ).status_code
+                == 201
+            )
+            assert (
+                guest.post(f"{TRIPS}/invitations/{trip_id}/accept", headers=HEADERS).status_code
+                == 204
+            )
+            assert guest.get(transport).status_code == 200
+            assert (
+                guest.put(transport, json={**payload, "revision": 2}, headers=HEADERS).status_code
+                == 403
+            )
+            assert (
+                owner.patch(
+                    f"{path}/collaborators/transport_guest",
+                    json={"role": "editor"},
+                    headers=HEADERS,
+                ).status_code
+                == 200
+            )
+            assert (
+                guest.put(transport, json={**payload, "revision": 2}, headers=HEADERS).status_code
+                == 204
+            )
+            assert (
+                owner.delete(f"{path}/collaborators/transport_guest", headers=HEADERS).status_code
+                == 204
+            )
+            assert guest.get(f"{path}/route?journey=true").status_code == 404
+            token = owner.put(f"{path}/share", headers=HEADERS).json()["token"]
+            public = guest.post("/api/shared-trips/resolve", json={"token": token})
+            assert public.status_code == 200
+            assert "transport" not in public.json()
+
+        manual_drive = {**override, "mode": "motorcycle", "fare_per_person": None}
+        assert (
+            owner.put(
+                transport,
+                json={**payload, "revision": 3, "overrides": [manual_drive]},
+                headers=HEADERS,
+            ).status_code
+            == 204
+        )
+        assert owner.get(transport).json()["overrides"][0]["fare_per_person"] is None
+        with pytest.raises(CheckViolation), owner.app.state.db.connection() as connection:
+            connection.execute(
+                "UPDATE trip_transport_settings SET travelers = 0 WHERE trip_id = %s",
+                (trip_id,),
+            )
+        assert (
+            owner.put(
+                path,
+                json={
+                    "title": "Reordered",
+                    "revision": 4,
+                    "days": [["kanchipuram"], ["ooty"]],
+                },
+                headers=HEADERS,
+            ).status_code
+            == 204
+        )
+        assert owner.get(transport).json()["overrides"] == []
+        assert owner.delete(path, headers=HEADERS).status_code == 204
+        with owner.app.state.db.connection() as connection:
+            assert connection.execute(
+                "SELECT count(*) FROM trip_transport_settings WHERE trip_id = %s",
+                (trip_id,),
+            ).fetchone() == (0,)
+    finally:
+        owner.cookies.clear()
