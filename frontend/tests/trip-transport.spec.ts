@@ -65,6 +65,8 @@ test('plans Ooty to Kanchipuram by vehicle, checks daily costs, and saves offlin
   await expect(page.getByText('Includes the journey into Day 2.', { exact: false })).toBeVisible()
   await expect(page.getByText(/480 km entered/)).toBeVisible()
 
+  await page.getByRole('button', { name: 'Trip settings', exact: true }).click()
+
   await page.getByRole('button', { name: 'Save for offline' }).click()
   await expect(page.getByText('Saved on this device (read-only)')).toBeVisible()
   await context.setOffline(true)

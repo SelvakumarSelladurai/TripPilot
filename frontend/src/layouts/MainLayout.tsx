@@ -53,14 +53,18 @@ function SiteHeader({ locationFor, account }: {
           <div className="grid justify-items-start gap-[0.35rem] min-[801px]:mx-auto min-[801px]:flex min-[801px]:items-center min-[801px]:gap-[clamp(1.3rem,3vw,2.5rem)] min-[801px]:max-[1020px]:gap-[0.8rem]">
             <NavLink className={navLinkClass} to={locationFor('/')} end onClick={() => setExpanded(false)}>Home</NavLink>
             <NavLink className={navLinkClass} to={locationFor('/destinations')} onClick={() => setExpanded(false)}>Destinations</NavLink>
+            <Suspense fallback={null}>
+              <Await resolve={account}>
+                {(session: Account | null) => session && (
+                  <NavLink className={navLinkClass} to={locationFor('/trips')} onClick={() => setExpanded(false)}>Trips</NavLink>
+                )}
+              </Await>
+            </Suspense>
             <NavLink className={navLinkClass} to={locationFor('/states')} onClick={() => setExpanded(false)}>States &amp; Territories</NavLink>
             <Suspense fallback={null}>
               <Await resolve={account}>
                 {(session: Account | null) => session && (
-                  <>
-                    <NavLink className={navLinkClass} to={locationFor('/saved')} onClick={() => setExpanded(false)}>Saved</NavLink>
-                    <NavLink className={navLinkClass} to={locationFor('/trips')} onClick={() => setExpanded(false)}>Trips</NavLink>
-                  </>
+                  <NavLink className={navLinkClass} to={locationFor('/saved')} onClick={() => setExpanded(false)}>Saved</NavLink>
                 )}
               </Await>
             </Suspense>

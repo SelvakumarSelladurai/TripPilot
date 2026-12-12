@@ -1,5 +1,5 @@
-import { ArrowDown, ArrowLeft, ArrowUp, CalendarDays, Clock, Link2, LogOut, MapPin, Plus, Printer, Search, Shield, Trash2, UserPlus } from 'lucide-react'
-import { useRef, useState, type SubmitEvent } from 'react'
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, Clock, Link2, LogOut, MapPin, Plus, Printer, Search, Settings, Shield, Trash2, UserPlus } from 'lucide-react'
+import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 
 import { signInFor } from '@/features/auth/signInNavigation'
@@ -106,7 +106,11 @@ export function TripEditor({ trip, username, state, refreshing }: {
   const [day, setDay] = useState(0)
   const [editingKey, setEditingKey] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [dayDeletion, setDayDeletion] = useState<{ index: number; revision: number } | null>(null)
   const dayHeading = useRef<HTMLHeadingElement>(null)
+  const deleteDayButton = useRef<HTMLButtonElement>(null)
+  const cancelDayDeletion = useRef<HTMLButtonElement>(null)
   const pickerRef = useRef<TripDestinationPickerHandle>(null)
   const navigate = useNavigate()
   const [update, updateState] = useUpdateTripMutation()
@@ -123,6 +127,12 @@ export function TripEditor({ trip, username, state, refreshing }: {
   const status = error && 'status' in error ? error.status : undefined
   const dateRange = formatDateRange(trip.start_date, trip.day_count)
   const activeDayDate = formatDayDate(trip.start_date, activeDay)
+  const confirmDayDeletion = canEdit && trip.days.length > 1
+    && dayDeletion?.index === activeDay && dayDeletion.revision === trip.revision
+
+  useEffect(() => {
+    if (confirmDayDeletion) cancelDayDeletion.current?.focus()
+  }, [confirmDayDeletion])
 
   function draft(): TripStopInput[][] {
     return trip.days.map((places) => places.map(({ slug, planned_time, note }) => ({
@@ -180,6 +190,18 @@ export function TripEditor({ trip, username, state, refreshing }: {
 
   async function addDay() {
     if (await save([...draft(), []])) setDay(trip.days.length)
+  }
+
+  async function deleteSelectedDay() {
+    if (pending || !confirmDayDeletion) return
+    const days = draft()
+    days.splice(activeDay, 1)
+    if (await save(days)) {
+      setDay(Math.min(activeDay, days.length - 1))
+      setDayDeletion(null)
+      setEditingKey(null)
+      dayHeading.current?.focus()
+    }
   }
 
   async function addStop(slug: string) {
@@ -310,6 +332,7 @@ export function TripEditor({ trip, username, state, refreshing }: {
                       aria-pressed={index === activeDay}
                       onClick={() => {
                         setEditingKey(null)
+                        setDayDeletion(null)
                         setDay(index)
                       }}
                     >
@@ -337,8 +360,35 @@ export function TripEditor({ trip, username, state, refreshing }: {
                     {stops.length} {stops.length === 1 ? 'stop' : 'stops'}
                   </span>
                 </div>
-                {pending && <span role="status">Updating trip…</span>}
+                <div className="flex flex-wrap items-center gap-2">
+                  {pending && <span role="status">Updating trip…</span>}
+                  {canEdit && trip.days.length > 1 && (
+                    <button className={`${btnNav} text-[#922e24]`} type="button" ref={deleteDayButton}
+                      disabled={pending} aria-expanded={confirmDayDeletion}
+                      onClick={() => {
+                        if (confirmDayDeletion) setDayDeletion(null)
+                        else setDayDeletion({ index: activeDay, revision: trip.revision })
+                      }}>
+                      <Trash2 size={16} aria-hidden="true" /> Delete day
+                    </button>
+                  )}
+                </div>
               </div>
+              {confirmDayDeletion && (
+                <div className={tripNotice} role="group" aria-labelledby="confirm-delete-day">
+                  <p id="confirm-delete-day">
+                    Delete Day {activeDay + 1}{stops.length ? ` and its ${stops.length} ${stops.length === 1 ? 'stop' : 'stops'}` : ''}?
+                    {activeDay < trip.days.length - 1 && ' Later days shift one day earlier.'}
+                  </p>
+                  <button className={`${btnNav} text-[#922e24]`} type="button" disabled={pending}
+                    onClick={() => void deleteSelectedDay()}>Confirm day deletion</button>
+                  <button className={btnNav} type="button" disabled={pending} ref={cancelDayDeletion}
+                    onClick={() => {
+                      setDayDeletion(null)
+                      deleteDayButton.current?.focus()
+                    }}>Keep day</button>
+                </div>
+              )}
               {stops.length ? (
                 <ol className="grid gap-[0.8rem]">
                   {stops.map(({ slug, name_en, state: stopState, planned_time, note }, index) => {
@@ -487,7 +537,102 @@ export function TripEditor({ trip, username, state, refreshing }: {
             />
           </div>
           <aside className="grid gap-[0.8rem]">
-            <TripOfflineControl trip={trip} username={username} disabled={pending} />
+            <section className={`${tripPanel} block`} aria-labelledby="trip-settings-heading">
+              <h2 id="trip-settings-heading">
+                <button
+                  className="flex min-h-11 w-full items-center gap-2 rounded-lg text-start text-[1.5rem] text-brand-900 hover:text-brand-700"
+                  type="button"
+                  aria-expanded={settingsOpen}
+                  aria-controls="trip-settings-panel"
+                  onClick={() => {
+                    setSettingsOpen(!settingsOpen)
+                    setConfirmDelete(false)
+                  }}
+                >
+                  <Settings className="shrink-0 text-brand-700" size={20} aria-hidden="true" />
+                  Trip settings
+                  <ChevronDown className={`ms-auto shrink-0 ${settingsOpen ? 'rotate-180' : ''}`} size={18} aria-hidden="true" />
+                </button>
+              </h2>
+              <div id="trip-settings-panel" hidden={!settingsOpen}>
+                <TripOfflineControl trip={trip} username={username} disabled={pending} />
+                {canEdit && (
+                  <div className="mt-4 border-t border-rule pt-1">
+                    <form className="mt-[0.9rem] grid justify-items-start gap-[0.7rem]" onSubmit={(event) => void rename(event)}>
+                      <label className="grid w-full gap-[0.35rem] font-semibold">
+                        Trip name
+                        <input
+                          className={`${tripInput} w-full`}
+                          name="title"
+                          key={trip.title}
+                          defaultValue={trip.title}
+                          required
+                          maxLength={80}
+                          onInput={(event) => event.currentTarget.setCustomValidity('')}
+                        />
+                      </label>
+                      <button className={btnNav} type="submit" disabled={pending}>Rename trip</button>
+                    </form>
+                    <form className="mt-4 grid justify-items-start gap-[0.7rem] border-t border-rule pt-3" onSubmit={(event) => void saveStartDate(event)}>
+                      <label className="grid w-full gap-[0.35rem] font-semibold">
+                        Start date (optional)
+                        <input
+                          className={`${tripInput} w-full max-w-[13rem]`}
+                          name="start_date"
+                          type="date"
+                          min="1900-01-01"
+                          max="2100-12-31"
+                          key={trip.start_date ?? 'unset'}
+                          defaultValue={trip.start_date ?? ''}
+                          disabled={pending}
+                        />
+                      </label>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <button className={btnNav} type="submit" disabled={pending}>Save date</button>
+                        {trip.start_date && (
+                          <button
+                            className={textLink}
+                            type="button"
+                            disabled={pending}
+                            onClick={() => void save(draft(), { start_date: null })}
+                          >
+                            Clear date
+                          </button>
+                        )}
+                      </div>
+                    </form>
+                    <div className="mt-[0.65rem] flex flex-wrap gap-x-[0.9rem] gap-y-[0.3rem] empty:hidden">
+                      {isOwner && !confirmDelete && (
+                        <button
+                          type="button"
+                          className={`${textLink} text-[#922e24]`}
+                          disabled={pending}
+                          onClick={() => setConfirmDelete(true)}
+                        >
+                          Delete trip
+                        </button>
+                      )}
+                    </div>
+                    {isOwner && confirmDelete && (
+                      <div className="mt-[0.65rem] border-b border-rule pb-3" role="group" aria-label="Confirm trip deletion">
+                        <p className="mb-2">Delete this trip and all of its stops?</p>
+                        <button
+                          className={`${btnNav} mr-[0.7rem] text-[#922e24]`}
+                          type="button"
+                          disabled={pending}
+                          onClick={() => void confirmRemoval()}
+                        >
+                          Delete permanently
+                        </button>
+                        <button className={textLink} type="button" disabled={pending} onClick={() => setConfirmDelete(false)}>
+                          Cancel
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </section>
             {canEdit && (
               <TripDestinationPicker
                 ref={pickerRef}
@@ -504,94 +649,6 @@ export function TripEditor({ trip, username, state, refreshing }: {
                 <TripCollaborators id={trip.id} username={username} />
                 <TripSharing id={trip.id} username={username} />
               </>
-            )}
-            {canEdit && (
-              <section className={`${tripPanel} block`} aria-labelledby="trip-settings">
-                <h2 className="flex items-center gap-[0.45rem] text-[1.5rem]" id="trip-settings">
-                  <CalendarDays className="shrink-0 text-brand-700" size={20} aria-hidden="true" /> Trip settings
-                </h2>
-                <form className="mt-[0.9rem] grid justify-items-start gap-[0.7rem]" onSubmit={(event) => void rename(event)}>
-                  <label className="grid w-full gap-[0.35rem] font-semibold">
-                    Trip name
-                    <input
-                      className={`${tripInput} w-full`}
-                      name="title"
-                      key={trip.title}
-                      defaultValue={trip.title}
-                      required
-                      maxLength={80}
-                      onInput={(event) => event.currentTarget.setCustomValidity('')}
-                    />
-                  </label>
-                  <button className={btnNav} type="submit" disabled={pending}>Rename trip</button>
-                </form>
-                <form className="mt-4 grid justify-items-start gap-[0.7rem] border-t border-rule pt-3" onSubmit={(event) => void saveStartDate(event)}>
-                  <label className="grid w-full gap-[0.35rem] font-semibold">
-                    Start date (optional)
-                    <input
-                      className={`${tripInput} w-full max-w-[13rem]`}
-                      name="start_date"
-                      type="date"
-                      min="1900-01-01"
-                      max="2100-12-31"
-                      key={trip.start_date ?? 'unset'}
-                      defaultValue={trip.start_date ?? ''}
-                      disabled={pending}
-                    />
-                  </label>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <button className={btnNav} type="submit" disabled={pending}>Save date</button>
-                    {trip.start_date && (
-                      <button
-                        className={textLink}
-                        type="button"
-                        disabled={pending}
-                        onClick={() => void save(draft(), { start_date: null })}
-                      >
-                        Clear date
-                      </button>
-                    )}
-                  </div>
-                </form>
-                <div className="mt-[0.65rem] flex flex-wrap gap-x-[0.9rem] gap-y-[0.3rem] empty:hidden">
-                  {trip.days.length > 1 && trip.days.at(-1)?.length === 0 && (
-                    <button
-                      className={textLink}
-                      type="button"
-                      disabled={pending}
-                      onClick={() => void save(draft().slice(0, -1))}
-                    >
-                      Remove empty last day
-                    </button>
-                  )}
-                  {isOwner && !confirmDelete && (
-                    <button
-                      type="button"
-                      className={`${textLink} text-[#922e24]`}
-                      disabled={pending}
-                      onClick={() => setConfirmDelete(true)}
-                    >
-                      Delete trip
-                    </button>
-                  )}
-                </div>
-                {isOwner && confirmDelete && (
-                  <div className="mt-[0.65rem] border-b border-rule pb-3" role="group" aria-label="Confirm trip deletion">
-                    <p className="mb-2">Delete this trip and all of its stops?</p>
-                    <button
-                      className={`${btnNav} mr-[0.7rem] text-[#922e24]`}
-                      type="button"
-                      disabled={pending}
-                      onClick={() => void confirmRemoval()}
-                    >
-                      Delete permanently
-                    </button>
-                    <button className={textLink} type="button" disabled={pending} onClick={() => setConfirmDelete(false)}>
-                      Cancel
-                    </button>
-                  </div>
-                )}
-              </section>
             )}
             {!isOwner && (
               <section className={`${tripPanel} grid justify-items-start gap-[0.65rem]`} aria-labelledby="trip-access-info">

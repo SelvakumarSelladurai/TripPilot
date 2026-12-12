@@ -185,9 +185,11 @@ beside each day, pick a day and search across all Indian destinations (or filter
 under **Search destinations**, add from **Saved destinations**, or use **Add to trip** from a saved
 card or destination guide. Attach an optional planned time and personal note to each stop — both move with
 the stop when you reorder it or move it to another day. Use the **Trip checklist** to track packing
-and pre-trip items alongside your itinerary. Reorder stops, move them between days, and add days
-as the plan grows. Trip plans are stored in PostgreSQL and use canonical catalog destinations across
-all regions.
+and pre-trip items alongside your itinerary. Owners and editors can add days or choose
+**Delete day** on the selected day. Confirming removes its stops and shifts any later days
+and dates one day earlier. Every trip keeps at least one day. Open **Trip settings** to
+rename the trip or change its start date. Trip plans are stored in PostgreSQL and use
+canonical catalog destinations across all regions.
 
 The **Trip route** map follows the order of your itinerary, including connections between days.
 Switch to the selected day for a closer look. Place markers use the guide coordinates and, when
@@ -294,7 +296,7 @@ body. Responses use `Cache-Control: no-store`.
 ### Offline itinerary access
 
 In the production build on HTTPS or localhost, owners and accepted collaborators can choose
-**Save for offline** on a trip. Open **Your trips**, `/trips/{id}`, or `/trips/{id}/print`
+**Trip settings → Offline access → Save for offline**. Open **Your trips**, `/trips/{id}`, or `/trips/{id}/print`
 in the same browser profile to read downloaded dates, stops, notes and checklists. All roles
 are read-only offline. Use **Refresh offline copy** while connected to download later edits.
 Public links and pending invitations cannot create downloads.

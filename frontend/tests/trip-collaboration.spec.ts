@@ -73,10 +73,13 @@ test('collaborators edit shared trips, resolve stale conflicts, and lose access 
     await partnerPage.getByRole('link', { name: /Shared Temple Loop/ }).click()
     await expect(partnerPage.getByText(`View-only access — @${ownerName} granted you permission to view this itinerary.`)).toBeVisible()
     await expect(partnerPage.getByRole('button', { name: 'Move Thanjavur up' })).toHaveCount(0)
-    await expect(partnerPage.getByRole('button', { name: 'Delete trip' })).toHaveCount(0)
     await expect(partnerPage.getByRole('heading', { name: 'Share trip' })).toHaveCount(0)
 
     // Viewers can save a copy, but offline mode never grants editing rights.
+    await partnerPage.getByRole('button', { name: 'Trip settings', exact: true }).click()
+    await expect(partnerPage.getByRole('button', { name: 'Delete trip' })).toHaveCount(0)
+    await expect(partnerPage.getByRole('button', { name: 'Rename trip' })).toHaveCount(0)
+    await expect(partnerPage.getByRole('button', { name: 'Delete day' })).toHaveCount(0)
     await partnerPage.getByRole('button', { name: 'Save for offline' }).click()
     await expect(partnerPage.getByText('Saved on this device (read-only)')).toBeVisible()
     await partnerContext.setOffline(true)
@@ -97,6 +100,7 @@ test('collaborators edit shared trips, resolve stale conflicts, and lose access 
     await expect(partnerItinerary.getByRole('link')).toHaveText(['Thanjavur', 'Madurai'])
 
     // Owner submits stale rename -> gets 409 alert, auto-refreshes partner's order, then retries rename cleanly
+    await ownerPage.getByRole('button', { name: 'Trip settings', exact: true }).click()
     await ownerPage.getByLabel('Trip name').fill('Stale Owner Title')
     await ownerPage.getByRole('button', { name: 'Rename trip' }).click()
     await expect(ownerPage.getByRole('alert')).toContainText('This trip changed')
@@ -112,6 +116,7 @@ test('collaborators edit shared trips, resolve stale conflicts, and lose access 
     expect(await ownerPage.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
 
     // Refresh as editor, then revoke access while the partner is printing offline.
+    await partnerPage.getByRole('button', { name: 'Trip settings', exact: true }).click()
     await partnerPage.getByRole('button', { name: 'Refresh offline copy' }).click()
     await expect(partnerPage.getByRole('button', { name: 'Refresh offline copy' })).toBeEnabled()
     await partnerContext.setOffline(true)
