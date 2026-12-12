@@ -3,6 +3,7 @@ import { Link, useLoaderData } from 'react-router'
 
 import { AuthLayout } from '@/features/auth/AuthLayout'
 import { savedDestinationsApi } from '@/features/savedDestinations/savedDestinationsApi'
+import { clearAllOfflineTrips } from '@/features/trips/offlineTripsStorage'
 import { tripsApi } from '@/features/trips/tripsApi'
 import { useAppDispatch } from '@/hooks/store'
 import { usePageTitle } from '@/hooks/usePageTitle'
@@ -26,6 +27,7 @@ export function SignOutPage() {
     setFailed(false)
     try {
       await signOut()
+      await clearAllOfflineTrips()
       dispatch(savedDestinationsApi.util.resetApiState())
       dispatch(tripsApi.util.resetApiState())
       setCompleted(true)

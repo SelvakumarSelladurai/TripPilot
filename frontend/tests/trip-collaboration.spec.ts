@@ -24,6 +24,7 @@ async function signInNewAccount(page: Page, prefix: string) {
 }
 
 test('collaborators edit shared trips, resolve stale conflicts, and lose access on revocation', async ({ browser }) => {
+  test.slow() // Two registrations and two logins share the Nginx rate limit.
   const ownerContext = await browser.newContext()
   const partnerContext = await browser.newContext()
   const ownerPage = await ownerContext.newPage()
@@ -75,6 +76,16 @@ test('collaborators edit shared trips, resolve stale conflicts, and lose access 
     await expect(partnerPage.getByRole('button', { name: 'Delete trip' })).toHaveCount(0)
     await expect(partnerPage.getByRole('heading', { name: 'Share trip' })).toHaveCount(0)
 
+    // Viewers can save a copy, but offline mode never grants editing rights.
+    await partnerPage.getByRole('button', { name: 'Save for offline' }).click()
+    await expect(partnerPage.getByText('Saved on this device (read-only)')).toBeVisible()
+    await partnerContext.setOffline(true)
+    await partnerPage.reload()
+    await expect(partnerPage.getByText(/Offline copy \(read-only\)/)).toBeVisible()
+    await expect(partnerPage.getByRole('button', { name: 'Move Thanjavur up' })).toHaveCount(0)
+    await partnerContext.setOffline(false)
+    await expect(partnerPage.getByText(/View-only access/)).toBeVisible()
+
     // Owner promotes partner to editor
     await ownerPage.getByLabel(`Role for ${partnerName}`).selectOption('editor')
     await partnerPage.reload()
@@ -100,12 +111,28 @@ test('collaborators edit shared trips, resolve stale conflicts, and lose access 
     await ownerPage.setViewportSize({ width: 390, height: 820 })
     expect(await ownerPage.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
 
-    // Owner revokes partner -> partner loses access immediately
+    // Refresh as editor, then revoke access while the partner is printing offline.
+    await partnerPage.getByRole('button', { name: 'Refresh offline copy' }).click()
+    await expect(partnerPage.getByRole('button', { name: 'Refresh offline copy' })).toBeEnabled()
+    await partnerContext.setOffline(true)
+    await expect(partnerPage.getByRole('heading', { name: 'Updated Shared Temple Loop' })).toBeVisible()
+    await expect(partnerPage.getByRole('button', { name: 'Rename trip' })).toHaveCount(0)
+    await partnerPage.getByRole('link', { name: 'Print view' }).click()
+    await expect(partnerPage).toHaveURL(`/trips/${tripId}/print`)
+    await expect(partnerPage.getByText(/Offline copy \(read-only\)/)).toBeVisible()
+
     await ownerPage.getByRole('button', { name: `Revoke access for ${partnerName}` }).click()
     await expect(ownerPage.getByText('No collaborators invited yet.')).toBeVisible()
 
-    await partnerPage.reload()
+    await partnerContext.setOffline(false)
     await expect(partnerPage.getByRole('heading', { name: 'Trip not found' })).toBeVisible()
+    await partnerContext.setOffline(true)
+    for (const suffix of ['', '/print']) {
+      await partnerPage.goto(`/trips/${tripId}${suffix}`)
+      await expect(partnerPage.getByRole('heading', { name: 'This trip isn’t available offline' })).toBeVisible()
+      await expect(partnerPage.getByText('Updated Shared Temple Loop')).toHaveCount(0)
+    }
+    await partnerContext.setOffline(false)
     await partnerPage.goto('/trips')
     await expect(partnerPage.getByText('No trips yet. Create one to start planning.')).toBeVisible()
   } finally {

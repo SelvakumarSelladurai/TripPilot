@@ -18,6 +18,14 @@ const SHORT_DATE_FORMAT = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'UTC',
 })
 
+const REFRESH_FORMAT = new Intl.DateTimeFormat('en-IN', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+})
+
 function parseIsoDate(isoDate: string): Date | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate)
   if (!match) return null
@@ -63,4 +71,10 @@ export function formatPlannedTime(value: string | null | undefined): string | nu
   const period = hours >= 12 ? 'PM' : 'AM'
   const hour12 = hours % 12 || 12
   return `${hour12}:${String(minutes).padStart(2, '0')} ${period}`
+}
+
+export function formatRefreshTimestamp(isoTimestamp: string): string {
+  const parsed = new Date(isoTimestamp)
+  if (Number.isNaN(parsed.getTime())) return isoTimestamp
+  return REFRESH_FORMAT.format(parsed)
 }

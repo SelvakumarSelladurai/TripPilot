@@ -229,7 +229,7 @@ settings. [Google Gen AI structured output](https://googleapis.github.io/python-
 
 Trip owners can invite existing TripPilot accounts under **Collaborators** with **Viewer**
 (read-only) or **Editor** (can edit itinerary stops and title) access, change roles, or revoke
-access immediately. Invited travelers see pending invitations on **Trips** and only gain access
+server access immediately. Invited travelers see pending invitations on **Trips** and only gain access
 after accepting. Edits check the current trip revision so collaborators do not silently overwrite
 one another. Public share links remain strictly owner-managed and read-only.
 
@@ -260,6 +260,25 @@ public resolver returns the title, day and stop counts, optional start date, ord
 (including planned times, and notes only when shared), and checklist items only when shared. Share
 links keep the token in the URL fragment and the browser sends it to the resolver in the request
 body. Responses use `Cache-Control: no-store`.
+
+### Offline itinerary access
+
+In the production build on HTTPS or localhost, owners and accepted collaborators can choose
+**Save for offline** on a trip. Open **Your trips**, `/trips/{id}`, or `/trips/{id}/print`
+in the same browser profile to read downloaded dates, stops, notes and checklists. All roles
+are read-only offline. Use **Refresh offline copy** while connected to download later edits.
+Public links and pending invitations cannot create downloads.
+
+The browser stores snapshots in IndexedDB. Use a trusted device because anyone with access
+to that browser profile may be able to read them. The service worker caches the application
+shell and static assets. It skips API responses, public share pages and external map tiles.
+
+Revocation takes effect on the server immediately. A disconnected device can still display
+the last downloaded copy until TripPilot reaches the server. On startup and reconnection,
+TripPilot checks downloads against the account’s complete trip list. A denied or missing
+itinerary also removes its download. Leaving or deleting a trip removes its copy, and signing
+out, detecting an expired session or changing accounts clears all downloads. Use **Remove
+download** to delete just one copy without changing the server itinerary.
 
 ## Database migrations and catalog
 
@@ -450,3 +469,5 @@ trippilot/
 - **Phase 13** — trip dates, stop details, and checklists ✅
 - **Phase 14** — OpenRouteService road routes and travel estimates ✅
 - **Phase 15** — collaborative trip planning with invitations, roles, and revocation ✅
+- **Phase 16** — read-only offline itinerary access on device ✅
+- **Phase 17** — shared offline itineraries and access checks on reconnect ✅

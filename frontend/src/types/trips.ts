@@ -44,6 +44,13 @@ export interface TripDetail extends TripSummary, TripItinerary {
   revision: number
 }
 
+export interface OfflineTripSnapshot {
+  id: string
+  username: string
+  refreshedAt: string
+  trip: TripDetail
+}
+
 export interface TripShare {
   token: string | null
   share_notes: boolean

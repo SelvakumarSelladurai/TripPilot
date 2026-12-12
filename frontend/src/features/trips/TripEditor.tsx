@@ -22,6 +22,7 @@ import {
 import { TripChecklist } from './TripChecklist'
 import { TripCollaborators } from './TripCollaborators'
 import { TripDestinationPicker } from './TripDestinationPicker'
+import { TripOfflineControl } from './TripOfflineControl'
 import { TripRouteMap } from './TripRouteMap'
 import { TripSharing } from './TripSharing'
 import { useDeleteTripMutation, useLeaveOrDeclineTripMutation, useUpdateTripMutation } from './tripsApi'
@@ -466,6 +467,7 @@ export function TripEditor({ trip, username, state, refreshing }: {
             />
           </div>
           <aside className="grid gap-[0.8rem]">
+            <TripOfflineControl trip={trip} username={username} disabled={pending} />
             {canEdit && (
               <TripDestinationPicker
                 username={username}
