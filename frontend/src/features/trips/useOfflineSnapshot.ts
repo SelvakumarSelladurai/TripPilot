@@ -1,8 +1,21 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 
 import type { OfflineTripSnapshot } from '@/types/trips'
 
-import { getOfflineTrip } from './offlineTripsStorage'
+import { getOfflineTrip, observeDownloads } from './offlineTripsStorage'
+
+function subscribe(listener: () => void) {
+  window.addEventListener('offline', listener)
+  window.addEventListener('online', listener)
+  return () => {
+    window.removeEventListener('offline', listener)
+    window.removeEventListener('online', listener)
+  }
+}
+
+export function useDisconnected() {
+  return useSyncExternalStore(subscribe, () => !navigator.onLine)
+}
 
 export function useOfflineSnapshot(username: string, id: string) {
   const key = `${username}\0${id}`
@@ -10,18 +23,18 @@ export function useOfflineSnapshot(username: string, id: string) {
 
   useEffect(() => {
     let cancelled = false
-    void getOfflineTrip(username, id).then((snapshot) => {
-      if (!cancelled) setLoaded({ key, snapshot })
-    })
+    const load = () => {
+      void getOfflineTrip(username, id).then((snapshot) => {
+        if (!cancelled) setLoaded({ key, snapshot })
+      })
+    }
+    const unsubscribe = observeDownloads(load)
+    load()
     return () => {
       cancelled = true
+      unsubscribe()
     }
   }, [username, id, key])
 
-  const setSnapshot = useCallback((snapshot: OfflineTripSnapshot | null) => {
-    setLoaded({ key, snapshot })
-  }, [key])
-
-  const snapshot = loaded?.key === key ? loaded.snapshot : undefined
-  return [snapshot, setSnapshot] as const
+  return loaded?.key === key ? loaded.snapshot : undefined
 }

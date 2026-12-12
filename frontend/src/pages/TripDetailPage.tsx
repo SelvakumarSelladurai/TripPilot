@@ -1,57 +1,37 @@
 import { WifiOff } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useLoaderData, useParams, useRevalidator } from 'react-router'
 
 import { withDestinationState } from '@/features/destinations/search'
 import { useDestinationRegion } from '@/features/destinations/useDestinationRegion'
 import { OfflineTripView } from '@/features/trips/OfflineTripView'
-import {
-  clearAllOfflineTrips,
-  removeOfflineTrip,
-} from '@/features/trips/offlineTripsStorage'
+import { removeOfflineTrip } from '@/features/trips/offlineTripsStorage'
 import { TripEditor } from '@/features/trips/TripEditor'
 import { TripFailure } from '@/features/trips/TripFeedback'
 import { useGetTripQuery } from '@/features/trips/tripsApi'
-import { useOfflineSnapshot } from '@/features/trips/useOfflineSnapshot'
+import { useDisconnected, useOfflineSnapshot } from '@/features/trips/useOfflineSnapshot'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import type { Account } from '@/types/auth'
 import { btnForest, btnNav, feedbackBox, pageContainer, sectionSpace } from '@/utils/ui'
 
 export function TripDetailPage() {
-  const { username, offline: sessionOffline } = useLoaderData<Account>()
+  const disconnected = useDisconnected()
+  const { username } = useLoaderData<Account>()
   const { id = '' } = useParams()
   const { state } = useDestinationRegion()
   const revalidator = useRevalidator()
-  const { currentData: trip, isFetching, isError, error, refetch } = useGetTripQuery({ username, id })
-  const [snapshot, setSnapshot] = useOfflineSnapshot(username, id)
+  const { currentData: trip, isFetching, isError, error, refetch } = useGetTripQuery({ username, id }, { skip: disconnected, refetchOnMountOrArgChange: true })
+  const snapshot = useOfflineSnapshot(username, id)
   const [removingOffline, setRemovingOffline] = useState(false)
 
   const status = error && 'status' in error ? error.status : undefined
-  const networkUnavailable = Boolean(sessionOffline && !trip) || (isError && status === 'network')
-
-  useEffect(() => {
-    if (!isError) return
-    let cancelled = false
-    if (status === 401) {
-      void clearAllOfflineTrips().then(() => {
-        if (!cancelled) setSnapshot(null)
-      })
-    } else if (status === 404) {
-      void removeOfflineTrip(id, username).then(() => {
-        if (!cancelled) setSnapshot(null)
-      })
-    }
-    return () => {
-      cancelled = true
-    }
-  }, [isError, status, id, username, setSnapshot])
-
-  const offlineTripTitle = networkUnavailable ? snapshot?.trip.title : undefined
-  usePageTitle(trip?.title ?? offlineTripTitle ?? 'Trip planner')
+  const networkUnavailable = disconnected || (isError && status === 'network')
+  const activeTrip = networkUnavailable ? snapshot?.trip : isError ? undefined : trip
+  usePageTitle(activeTrip?.title ?? 'Trip planner')
 
   function retryConnection() {
     void revalidator.revalidate()
-    void refetch()
+    if (!disconnected) void refetch()
   }
 
   async function handleRemoveOffline() {
@@ -59,13 +39,12 @@ export function TripDetailPage() {
     setRemovingOffline(true)
     try {
       await removeOfflineTrip(id, username)
-      setSnapshot(null)
     } finally {
       setRemovingOffline(false)
     }
   }
 
-  if (trip && !isError) {
+  if (trip && !networkUnavailable && !isError) {
     return <TripEditor key={trip.id} trip={trip} username={username} state={state} refreshing={isFetching} />
   }
 
@@ -115,6 +94,5 @@ export function TripDetailPage() {
     )
   }
 
-  if (!trip) return <p className={`${pageContainer} ${sectionSpace}`} role="status">Loading trip…</p>
-  return <TripEditor key={trip.id} trip={trip} username={username} state={state} refreshing={isFetching} />
+  return <p className={`${pageContainer} ${sectionSpace}`} role="status">Loading trip…</p>
 }

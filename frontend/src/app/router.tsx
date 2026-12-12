@@ -28,7 +28,7 @@ export const router = createBrowserRouter([
         path: 'login',
         element: <SignInPage key="login" />,
         async loader({ request }) {
-          return await resolveSession(request.signal).catch(() => null)
+          return await getCurrentAccount(request.signal).catch(() => null)
             ? redirect(afterSignIn(new URL(request.url).search))
             : null
         },
@@ -49,7 +49,7 @@ export const router = createBrowserRouter([
       {
         path: 'sign-out',
         element: <SignOutPage />,
-        loader: ({ request }) => resolveSession(request.signal).catch(() => null),
+        loader: ({ request }) => getCurrentAccount(request.signal),
         hydrateFallbackElement: <p className="mx-auto w-full max-w-page px-gutter py-section" role="status">Checking your session…</p>,
       },
     ],
@@ -57,7 +57,7 @@ export const router = createBrowserRouter([
   {
     path: '/',
     element: <MainLayout />,
-    loader: ({ request }) => ({ account: resolveSession(request.signal).catch(() => null) }),
+    loader: ({ request }) => ({ account: getCurrentAccount(request.signal).catch(() => null) }),
     errorElement: <RouteErrorPage />,
     children: [
       {

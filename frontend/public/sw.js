@@ -54,7 +54,7 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/api/') || url.pathname === '/api') return
   if (url.pathname.startsWith('/shared-trip')) return
 
-  if (request.mode === 'navigate') {
+  if (request.mode === 'navigate' && /^\/trips(?:\/|$)/.test(url.pathname)) {
     event.respondWith((async () => {
       try {
         return await fetch(request)

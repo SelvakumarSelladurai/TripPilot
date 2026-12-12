@@ -6,7 +6,8 @@ import { tripDraftPath } from '@/features/auth/signInNavigation'
 import { useGetDestinationQuery } from '@/features/destinations/destinationsApi'
 import { withDestinationState } from '@/features/destinations/search'
 import { useDestinationRegion } from '@/features/destinations/useDestinationRegion'
-import { listOfflineTrips, removeOfflineTrip } from '@/features/trips/offlineTripsStorage'
+import { useDisconnected } from '@/features/trips/useOfflineSnapshot'
+import { listOfflineTrips, observeDownloads, removeOfflineTrip } from '@/features/trips/offlineTripsStorage'
 import { TripFailure } from '@/features/trips/TripFeedback'
 import {
   useAcceptTripInvitationMutation,
@@ -33,20 +34,21 @@ import {
 } from '@/utils/ui'
 
 export function TripsPage() {
-  const { username, offline: sessionOffline } = useLoaderData<Account>()
+  const disconnected = useDisconnected()
+  const { username } = useLoaderData<Account>()
   const { state } = useDestinationRegion()
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const revalidator = useRevalidator()
   const adding = params.get('add') ?? ''
   const { currentData: destination } = useGetDestinationQuery(adding, { skip: !adding })
-  const { currentData: trips, isError, error, refetch } = useGetTripsQuery(username)
+  const { currentData: trips, isError, error, refetch } = useGetTripsQuery(username, { skip: disconnected, refetchOnMountOrArgChange: true })
   const {
     currentData: invitations,
     isError: invitationsError,
     error: invitationLoadError,
     refetch: refetchInvitations,
-  } = useGetTripInvitationsQuery(username)
+  } = useGetTripInvitationsQuery(username, { skip: disconnected })
   const [create, creation] = useCreateTripMutation()
   const [acceptInvitation, acceptState] = useAcceptTripInvitationMutation()
   const [declineInvitation, declineState] = useLeaveOrDeclineTripMutation()
@@ -56,16 +58,21 @@ export function TripsPage() {
 
   useEffect(() => {
     let cancelled = false
-    void listOfflineTrips(username).then((snapshots) => {
-      if (!cancelled) setOfflineSnapshots(snapshots)
-    })
+    const load = () => {
+      void listOfflineTrips(username).then((snapshots) => {
+        if (!cancelled) setOfflineSnapshots(snapshots)
+      })
+    }
+    const unsubscribe = observeDownloads(load)
+    load()
     return () => {
       cancelled = true
+      unsubscribe()
     }
-  }, [username, trips])
+  }, [username])
 
   const errorStatus = error && 'status' in error ? error.status : undefined
-  const offlineMode = Boolean(sessionOffline && !trips) || (isError && errorStatus === 'network')
+  const offlineMode = disconnected || (isError && errorStatus === 'network')
   const offlineIds = new Set((offlineSnapshots ?? []).map(({ id }) => id))
 
   function tripUrl(id: string) {
@@ -75,12 +82,11 @@ export function TripsPage() {
 
   function retryConnection() {
     void revalidator.revalidate()
-    void refetch()
+    if (!disconnected) void refetch()
   }
 
   async function removeSavedDownload(id: string) {
     await removeOfflineTrip(id, username)
-    setOfflineSnapshots((prev) => prev?.filter((entry) => entry.id !== id))
   }
 
   async function createTrip(event: SubmitEvent<HTMLFormElement>) {
@@ -224,6 +230,7 @@ export function TripsPage() {
                             <small className="block text-muted">
                               {trip.day_count} {trip.day_count === 1 ? 'day' : 'days'} · {trip.stop_count} {trip.stop_count === 1 ? 'stop' : 'stops'}
                               {dateRange ? ` · ${dateRange}` : ''}
+                              {trip.access_role !== 'owner' && ` · Shared by @${trip.owner_username}`}
                             </small>
                             <small className="mt-0.5 block text-muted">
                               Last refreshed <time dateTime={snapshot.refreshedAt}>{formatRefreshTimestamp(snapshot.refreshedAt)}</time>

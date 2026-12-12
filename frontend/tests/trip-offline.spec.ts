@@ -65,7 +65,11 @@ test('saves a trip offline for read-only viewing in airplane mode and removes pr
   })).toBe(200)
 
   const offlineTripRes = await page.request.post('/api/trips', {
-    data: { title: 'Nilgiri Rail & Plains', day_count: 2, days: [['coimbatore'], ['ooty']] },
+    data: {
+      title: 'Nilgiri Rail & Plains', day_count: 2, start_date: '2027-01-02',
+      days: [[{ slug: 'coimbatore', planned_time: '08:30', note: 'Board at platform two' }], ['ooty']],
+      checklist: [{ label: 'Pack rail passes', completed: true }],
+    },
     headers: { 'X-TripPilot-Auth': '1' },
   })
   expect(offlineTripRes.status()).toBe(201)
@@ -91,6 +95,13 @@ test('saves a trip offline for read-only viewing in airplane mode and removes pr
   expect(tileRequests - tilesBeforeSave).toBe(0)
   expect((await readOfflineDbCounts(page)).trips).toBe(1)
 
+  // A server failure must not render private data or destroy a valid download.
+  await page.route(`**/api/trips/${offlineTripId}`, (route) => route.fulfill({ status: 503 }), { times: 1 })
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Couldn’t load this trip' })).toBeVisible()
+  await expect(page.getByText('Board at platform two')).toHaveCount(0)
+  expect((await readOfflineDbCounts(page)).trips).toBe(1)
+
   // Verify Trips list shows an offline indicator while online.
   await page.goto('/trips')
   await expect(page.getByRole('link', { name: /Nilgiri Rail & Plains.*Saved offline/ })).toBeVisible()
@@ -104,10 +115,14 @@ test('saves a trip offline for read-only viewing in airplane mode and removes pr
 
   await expect(page.getByRole('heading', { name: 'Nilgiri Rail & Plains', level: 1 })).toBeVisible()
   await expect(page.getByText(/Offline copy \(read-only\) · Last refreshed/)).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Day 1', exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Day 2', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^Day 1.*Sat, 2 Jan$/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^Day 2.*Sun, 3 Jan$/ })).toBeVisible()
   await expect(page.getByText('Coimbatore', { exact: true })).toBeVisible()
   await expect(page.getByText('Ooty', { exact: true })).toBeVisible()
+
+  await expect(page.getByText('8:30 AM')).toBeVisible()
+  await expect(page.getByText('Board at platform two')).toBeVisible()
+  await expect(page.getByText(/Pack rail passes/)).toBeVisible()
 
   // Strictly read-only: no editor inputs, mutation buttons, or Leaflet map tiles offline.
   await expect(page.getByRole('button', { name: 'Add day' })).toHaveCount(0)
@@ -153,7 +168,7 @@ test('saves a trip offline for read-only viewing in airplane mode and removes pr
 
   await page.getByRole('button', { name: 'Refresh offline copy' }).click()
   await expect(page.getByRole('button', { name: 'Refresh offline copy' })).toBeEnabled()
-  await page.getByRole('button', { name: 'Day 2', exact: true }).click()
+  await page.getByRole('button', { name: 'Day 2 Sun, 3 Jan', exact: true }).click()
   await expect(page.getByText('Chennai', { exact: true })).toBeVisible()
 
   await context.setOffline(true)
@@ -194,6 +209,7 @@ test('saves a trip offline for read-only viewing in airplane mode and removes pr
 })
 
 test('replaces previous account offline data when signing in with a different account', async ({ page, context }) => {
+  test.slow() // Two registrations and two logins share the Nginx rate limit.
   await page.route('https://tile.openstreetmap.org/**', (route) => route.fulfill({
     contentType: 'image/png',
     body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+lX2QAAAAASUVORK5CYII=', 'base64'),
@@ -229,9 +245,32 @@ test('replaces previous account offline data when signing in with a different ac
   await expect(page.getByText('Saved on this device (read-only)')).toBeVisible()
   expect((await readOfflineDbCounts(page)).trips).toBe(1)
 
+  // Deletion on another device must be detected even without opening the deleted trip.
+  const other = await page.request.post('/api/trips', {
+    data: { title: 'Keep this itinerary', day_count: 1, days: [['ooty']] },
+    headers: { 'X-TripPilot-Auth': '1' },
+  })
+  expect(other.status()).toBe(201)
+  const { id: otherId } = await other.json() as { id: string }
+  await page.goto(`/trips/${otherId}`)
+  await page.getByRole('button', { name: 'Save for offline' }).click()
+  await expect(page.getByText('Saved on this device (read-only)')).toBeVisible()
+  expect((await readOfflineDbCounts(page)).trips).toBe(2)
+  expect((await page.request.delete(`/api/trips/${tripAId}`, {
+    headers: { 'X-TripPilot-Auth': '1' },
+  })).status()).toBe(204)
+  await page.goto('/trips')
+  await expect(page.getByRole('link', { name: /Keep this itinerary.*Saved offline/ })).toBeVisible()
+  expect((await readOfflineDbCounts(page)).trips).toBe(1)
+  await context.setOffline(true)
+  await expect(page.getByRole('link', { name: /Keep this itinerary/ })).toBeVisible()
+  await expect(page.getByText('Account A Secret Plan')).toHaveCount(0)
+  await context.setOffline(false)
+
   // Sign in directly as user B without first opening /sign-out.
   await context.clearCookies()
   await page.goto('/login')
+  expect(await readOfflineDbCounts(page)).toEqual({ trips: 0, meta: 0 })
   await page.getByLabel('Username').fill(userB)
   await page.getByLabel('Password', { exact: true }).fill(password)
   expect(await accountRequest(async () => {
@@ -242,4 +281,32 @@ test('replaces previous account offline data when signing in with a different ac
 
   await expect(page).toHaveURL('/account')
   expect((await readOfflineDbCounts(page)).trips).toBe(0)
+})
+
+test('a denied refresh removes the shared download from an offline print tab', async ({ page, context }) => {
+  const id = randomUUID()
+  const trip = {
+    id, title: 'Private loop', day_count: 1, stop_count: 0,
+    days: [[]], revision: 1, checklist: [], access_role: 'viewer', owner_username: 'host',
+  }
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: { username: 'traveler' } }))
+  await page.route('**/api/trips', (route) => route.fulfill({ json: [trip] }))
+  await page.route(`**/api/trips/${id}`, (route) => route.fulfill({ json: trip }))
+  await page.goto(`/trips/${id}`)
+  await page.getByRole('button', { name: 'Save for offline' }).click()
+  await expect(page.getByText('Saved on this device (read-only)')).toBeVisible()
+
+  // Simulate a failed connection in just this tab while the other can reach the API.
+  const offline = await context.newPage()
+  await offline.route('**/api/**', (route) => route.abort('internetdisconnected'))
+  await offline.goto(`/trips/${id}/print`)
+  await expect(offline.getByText(/Offline copy \(read-only\)/)).toBeVisible()
+  await expect(offline.getByRole('heading', { name: trip.title })).toBeVisible()
+
+  await page.route(`**/api/trips/${id}`, (route) => route.fulfill({ status: 403 }))
+  await page.getByRole('button', { name: 'Refresh offline copy' }).click()
+  await expect(page.getByRole('heading', { name: 'Couldn’t load this trip' })).toBeVisible()
+  await expect(offline.getByRole('heading', { name: 'This trip isn’t available offline' })).toBeVisible()
+  await expect(offline.getByText(trip.title)).toHaveCount(0)
+  expect(await readOfflineDbCounts(page)).toEqual({ trips: 0, meta: 1 })
 })

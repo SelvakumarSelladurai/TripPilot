@@ -34,11 +34,8 @@ export async function resolveSession(signal: AbortSignal): Promise<Account | nul
   try {
     return await getCurrentAccount(signal)
   } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') throw error
-    const offlineAccount = await getOfflineAccount()
-    if (offlineAccount) return { ...offlineAccount, offline: true }
-    if (error instanceof ApiError && error.status < 500) throw error
-    return null
+    if (!(error instanceof TypeError) || signal.aborted) throw error
+    return getOfflineAccount()
   }
 }
 

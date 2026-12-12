@@ -12,10 +12,6 @@ interface AccountMetaRecord {
   username: string
 }
 
-function hasIndexedDb(): boolean {
-  return typeof indexedDB !== 'undefined'
-}
-
 function openOfflineDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION)
@@ -53,203 +49,146 @@ const SHELL_CACHE_NAME = 'trippilot-shell-v1'
 const STATIC_ASSET_RE = /^\/assets\/[^/]+\.(?:js|css|woff2|svg)$/
 
 export async function ensureOfflineAppShellReady(): Promise<void> {
-  if (typeof navigator === 'undefined') return
-  if ('serviceWorker' in navigator && import.meta.env.PROD) {
-    try {
-      await Promise.race([
-        navigator.serviceWorker.ready,
-        new Promise<void>((resolve) => setTimeout(resolve, 1500)),
-      ])
-    } catch {
-      // Ignore SW readiness failures; IndexedDB persistence still succeeds.
-    }
+  if (!import.meta.env.PROD) return
+  if (!navigator.onLine || !('serviceWorker' in navigator) || !('caches' in window)) {
+    throw new Error('Offline storage unavailable')
   }
-  if (!navigator.onLine) return
+  await Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Service worker unavailable')), 5000)),
+  ])
 
-  await Promise.allSettled([
+  // Load the lazy trip routes before collecting their hashed JS and CSS resources.
+  await Promise.all([
     import('@/pages/TripsPage'),
     import('@/pages/TripDetailPage'),
     import('@/pages/TripPrintPage'),
-    import('@/features/trips/OfflineTripView'),
   ])
-
-  if (typeof window === 'undefined' || !('caches' in window)) return
-  try {
-    const cache = await caches.open(SHELL_CACHE_NAME)
-    const urls = new Set<string>(['/index.html', '/favicon.svg'])
-    const resources = typeof performance !== 'undefined'
-      ? performance.getEntriesByType('resource')
-      : []
-    for (const entry of resources) {
-      try {
-        const parsed = new URL(entry.name)
-        if (parsed.origin === window.location.origin && STATIC_ASSET_RE.test(parsed.pathname)) {
-          urls.add(parsed.pathname)
-        }
-      } catch {
-        // Ignore invalid resource URLs.
-      }
+  const cache = await caches.open(SHELL_CACHE_NAME)
+  const urls = new Set<string>()
+  for (const entry of performance.getEntriesByType('resource')) {
+    const url = new URL(entry.name, window.location.href)
+    if (url.origin === window.location.origin && STATIC_ASSET_RE.test(url.pathname)) {
+      urls.add(url.pathname)
     }
-    await Promise.allSettled(
-      [...urls].map(async (url) => {
-        const existing = await cache.match(url)
-        if (!existing) await cache.add(url)
-      }),
-    )
-  } catch {
-    // Ignore CacheStorage failures; IndexedDB snapshot is still stored.
+  }
+  await Promise.all([...urls].map(async (url) => {
+    if (!(await cache.match(url))) await cache.add(url)
+  }))
+  // Refresh the entry point after its versioned dependencies are available.
+  await cache.add('/index.html')
+}
+
+// Notify other tabs without broadcasting itinerary data.
+const changes = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('trippilot-offline')
+const listeners = new Set<() => void>()
+
+function notifyListeners() {
+  for (const listener of listeners) listener()
+}
+
+if (changes) changes.onmessage = notifyListeners
+
+export function observeDownloads(listener: () => void) {
+  listeners.add(listener)
+  return () => { listeners.delete(listener) }
+}
+
+async function transaction<T>(
+  mode: IDBTransactionMode,
+  run: (trips: IDBObjectStore, meta: IDBObjectStore) => Promise<T>,
+): Promise<T> {
+  const db = await openOfflineDb()
+  try {
+    const tx = db.transaction([TRIPS_STORE, META_STORE], mode)
+    const result = await run(tx.objectStore(TRIPS_STORE), tx.objectStore(META_STORE))
+    await awaitTransaction(tx)
+    return result
+  } finally {
+    db.close()
   }
 }
 
-export async function getOfflineAccount(): Promise<Account | null> {
-  if (!hasIndexedDb()) return null
-  let db: IDBDatabase | undefined
-  try {
-    db = await openOfflineDb()
-    const tx = db.transaction(META_STORE, 'readonly')
-    const record = await awaitRequest<AccountMetaRecord | undefined>(
-      tx.objectStore(META_STORE).get(ACCOUNT_META_KEY),
-    )
-    await awaitTransaction(tx)
-    return record?.username ? { username: record.username } : null
-  } catch {
-    return null
-  } finally {
-    db?.close()
+// Cleanup must not turn an otherwise successful online operation into a failure.
+async function cleanup(run: (trips: IDBObjectStore, meta: IDBObjectStore) => Promise<boolean>) {
+  const changed = await transaction('readwrite', run).catch(() => false)
+  if (changed) {
+    notifyListeners()
+    changes?.postMessage('changed')
   }
 }
 
-export async function syncOfflineAccount(username: string): Promise<void> {
-  if (!hasIndexedDb()) return
-  let db: IDBDatabase | undefined
-  try {
-    db = await openOfflineDb()
-    const tx = db.transaction([TRIPS_STORE, META_STORE], 'readwrite')
-    const tripsStore = tx.objectStore(TRIPS_STORE)
-    const metaStore = tx.objectStore(META_STORE)
-    const existingMeta = await awaitRequest<AccountMetaRecord | undefined>(
-      metaStore.get(ACCOUNT_META_KEY),
-    )
-    const allTrips = await awaitRequest<OfflineTripSnapshot[]>(tripsStore.getAll())
-    if (existingMeta?.username && existingMeta.username !== username) {
-      await awaitRequest(tripsStore.clear())
-    } else {
-      for (const entry of allTrips) {
-        if (entry.username !== username) {
-          await awaitRequest(tripsStore.delete(entry.id))
-        }
-      }
-    }
-    await awaitRequest(metaStore.put({ key: ACCOUNT_META_KEY, username } satisfies AccountMetaRecord))
-    await awaitTransaction(tx)
-  } catch {
-    // Non-fatal: online session proceeds normally.
-  } finally {
-    db?.close()
-  }
+function readAccount(meta: IDBObjectStore) {
+  return awaitRequest<AccountMetaRecord | undefined>(meta.get(ACCOUNT_META_KEY))
+}
+
+export function getOfflineAccount(): Promise<Account | null> {
+  return transaction('readonly', async (_, meta) => {
+    const record = await readAccount(meta)
+    return record ? { username: record.username } : null
+  }).catch(() => null)
+}
+
+export function syncOfflineAccount(username: string) {
+  return cleanup(async (trips, meta) => {
+    if ((await readAccount(meta))?.username === username) return false
+    trips.clear()
+    meta.put({ key: ACCOUNT_META_KEY, username } satisfies AccountMetaRecord)
+    return true
+  })
 }
 
 export async function saveOfflineTrip(username: string, trip: TripDetail): Promise<OfflineTripSnapshot> {
-  const snapshot: OfflineTripSnapshot = {
-    id: trip.id,
-    username,
-    refreshedAt: new Date().toISOString(),
-    trip,
-  }
-  if (!hasIndexedDb()) return snapshot
-  let db: IDBDatabase | undefined
-  try {
-    db = await openOfflineDb()
-    const tx = db.transaction([TRIPS_STORE, META_STORE], 'readwrite')
-    const tripsStore = tx.objectStore(TRIPS_STORE)
-    const metaStore = tx.objectStore(META_STORE)
-    const existingMeta = await awaitRequest<AccountMetaRecord | undefined>(
-      metaStore.get(ACCOUNT_META_KEY),
-    )
-    if (existingMeta?.username && existingMeta.username !== username) {
-      await awaitRequest(tripsStore.clear())
-    }
-    await awaitRequest(metaStore.put({ key: ACCOUNT_META_KEY, username } satisfies AccountMetaRecord))
-    await awaitRequest(tripsStore.put(snapshot))
-    await awaitTransaction(tx)
-    return snapshot
-  } finally {
-    db?.close()
-  }
+  const snapshot = { id: trip.id, username, refreshedAt: new Date().toISOString(), trip }
+  await transaction('readwrite', async (trips, meta) => {
+    // A delayed save must never restore a signed-out or replaced account.
+    if ((await readAccount(meta))?.username !== username) throw new Error('Account changed')
+    trips.put(snapshot)
+  })
+  notifyListeners()
+  changes?.postMessage('changed')
+  return snapshot
 }
 
-export async function getOfflineTrip(username: string, id: string): Promise<OfflineTripSnapshot | null> {
-  if (!hasIndexedDb() || !id) return null
-  let db: IDBDatabase | undefined
-  try {
-    db = await openOfflineDb()
-    const tx = db.transaction(TRIPS_STORE, 'readonly')
-    const record = await awaitRequest<OfflineTripSnapshot | undefined>(
-      tx.objectStore(TRIPS_STORE).get(id),
-    )
-    await awaitTransaction(tx)
-    if (!record || record.username !== username) return null
-    return record
-  } catch {
-    return null
-  } finally {
-    db?.close()
-  }
+export function getOfflineTrip(username: string, id: string): Promise<OfflineTripSnapshot | null> {
+  return transaction('readonly', async (trips) => {
+    const record = await awaitRequest<OfflineTripSnapshot | undefined>(trips.get(id))
+    return record?.username === username ? record : null
+  }).catch(() => null)
 }
 
-export async function listOfflineTrips(username: string): Promise<OfflineTripSnapshot[]> {
-  if (!hasIndexedDb()) return []
-  let db: IDBDatabase | undefined
-  try {
-    db = await openOfflineDb()
-    const tx = db.transaction(TRIPS_STORE, 'readonly')
-    const records = await awaitRequest<OfflineTripSnapshot[]>(tx.objectStore(TRIPS_STORE).getAll())
-    await awaitTransaction(tx)
-    return records
-      .filter((entry) => entry.username === username)
-      .sort((a, b) => b.refreshedAt.localeCompare(a.refreshedAt))
-  } catch {
-    return []
-  } finally {
-    db?.close()
-  }
+export function listOfflineTrips(username: string): Promise<OfflineTripSnapshot[]> {
+  return transaction('readonly', async (trips) => {
+    const records = await awaitRequest<OfflineTripSnapshot[]>(trips.index('by_username').getAll(username))
+    return records.sort((a, b) => b.refreshedAt.localeCompare(a.refreshedAt))
+  }).catch(() => [])
 }
 
-export async function removeOfflineTrip(id: string, username?: string): Promise<void> {
-  if (!hasIndexedDb() || !id) return
-  let db: IDBDatabase | undefined
-  try {
-    db = await openOfflineDb()
-    const tx = db.transaction(TRIPS_STORE, 'readwrite')
-    const tripsStore = tx.objectStore(TRIPS_STORE)
-    if (username) {
-      const existing = await awaitRequest<OfflineTripSnapshot | undefined>(tripsStore.get(id))
-      if (!existing || existing.username !== username) {
-        await awaitTransaction(tx)
-        return
-      }
-    }
-    await awaitRequest(tripsStore.delete(id))
-    await awaitTransaction(tx)
-  } catch {
-    // Ignore cleanup errors.
-  } finally {
-    db?.close()
-  }
+export function removeOfflineTrip(id: string, username: string) {
+  return cleanup(async (trips) => {
+    const existing = await awaitRequest<OfflineTripSnapshot | undefined>(trips.get(id))
+    if (existing?.username !== username) return false
+    trips.delete(id)
+    return true
+  })
 }
 
-export async function clearAllOfflineTrips(): Promise<void> {
-  if (!hasIndexedDb()) return
-  let db: IDBDatabase | undefined
-  try {
-    db = await openOfflineDb()
-    const tx = db.transaction([TRIPS_STORE, META_STORE], 'readwrite')
-    await awaitRequest(tx.objectStore(TRIPS_STORE).clear())
-    await awaitRequest(tx.objectStore(META_STORE).clear())
-    await awaitTransaction(tx)
-  } catch {
-    // Ignore cleanup errors.
-  } finally {
-    db?.close()
-  }
+// Only the complete, authenticated trip list can establish absence.
+export function reconcileOfflineTrips(username: string, accessible: { id: string }[]) {
+  const ids = new Set(accessible.map(({ id }) => id))
+  return cleanup(async (trips) => {
+    const keys = await awaitRequest(trips.index('by_username').getAllKeys(username))
+    const revoked = keys.filter((key) => !ids.has(String(key)))
+    for (const key of revoked) trips.delete(key)
+    return revoked.length > 0
+  })
+}
+
+export function clearAllOfflineTrips() {
+  return cleanup(async (trips, meta) => {
+    if (!(await readAccount(meta))) return false
+    trips.clear()
+    meta.clear()
+    return true
+  })
 }

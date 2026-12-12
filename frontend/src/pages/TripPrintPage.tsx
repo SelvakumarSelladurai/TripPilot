@@ -4,30 +4,31 @@ import { Link, useLoaderData, useLocation, useParams, useRevalidator } from 'rea
 import { ItineraryView } from '@/features/trips/ItineraryView'
 import { TripFailure } from '@/features/trips/TripFeedback'
 import { useGetTripQuery } from '@/features/trips/tripsApi'
-import { useOfflineSnapshot } from '@/features/trips/useOfflineSnapshot'
+import { useDisconnected, useOfflineSnapshot } from '@/features/trips/useOfflineSnapshot'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import type { Account } from '@/types/auth'
 import { btnForest, btnNav, feedbackBox, pageContainer, sectionSpace } from '@/utils/ui'
 
 export function TripPrintPage() {
-  const { username, offline: sessionOffline } = useLoaderData<Account>()
+  const disconnected = useDisconnected()
+  const { username } = useLoaderData<Account>()
   const { id = '' } = useParams()
   const { search } = useLocation()
   const revalidator = useRevalidator()
-  const { currentData: trip, isError, error, refetch } = useGetTripQuery({ username, id })
-  const [snapshot] = useOfflineSnapshot(username, id)
+  const { currentData: trip, isError, error, refetch } = useGetTripQuery({ username, id }, { skip: disconnected, refetchOnMountOrArgChange: true })
+  const snapshot = useOfflineSnapshot(username, id)
 
   const status = error && 'status' in error ? error.status : undefined
-  const networkUnavailable = Boolean(sessionOffline && !trip) || (isError && status === 'network')
-  const activeTrip = trip ?? (networkUnavailable ? snapshot?.trip : undefined)
+  const networkUnavailable = disconnected || (isError && status === 'network')
+  const activeTrip = networkUnavailable ? snapshot?.trip : isError ? undefined : trip
   usePageTitle(activeTrip ? `Print ${activeTrip.title}` : 'Print trip')
 
   function retryConnection() {
     void revalidator.revalidate()
-    void refetch()
+    if (!disconnected) void refetch()
   }
 
-  if (trip && !isError) {
+  if (trip && !networkUnavailable && !isError) {
     return <ItineraryView trip={trip} backTo={`/trips/${trip.id}${search}`} />
   }
 
@@ -70,6 +71,5 @@ export function TripPrintPage() {
       </main>
     )
   }
-  if (!trip) return <p className={`${pageContainer} ${sectionSpace}`} role="status">Loading trip…</p>
-  return <ItineraryView trip={trip} backTo={`/trips/${trip.id}${search}`} />
+  return <p className={`${pageContainer} ${sectionSpace}`} role="status">Loading trip…</p>
 }

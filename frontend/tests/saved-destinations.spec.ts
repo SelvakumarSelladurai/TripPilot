@@ -2,16 +2,16 @@ import { randomUUID } from 'node:crypto'
 
 import { expect, type Page } from '@playwright/test'
 
+import { accountRequest } from './accountRequests'
 import { test } from './destinationMapFixture'
 
 const password = 'playwright test-only passphrase'
 
 async function registerTraveler(page: Page) {
   const username = `saved_${randomUUID().slice(0, 8)}`
-  const response = await page.request.post('/api/auth/register', {
+  expect(await accountRequest(async () => (await page.request.post('/api/auth/register', {
     data: { username, password }, headers: { 'X-TripPilot-Auth': '1' },
-  })
-  expect(response.status()).toBe(201)
+  })).status())).toBe(201)
   return username
 }
 
@@ -25,7 +25,11 @@ async function signInFromSavedPage(page: Page, username: string) {
 async function submitSignIn(page: Page, username: string) {
   await page.getByLabel('Username').fill(username)
   await page.getByLabel('Password', { exact: true }).fill(password)
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  expect(await accountRequest(async () => {
+    const login = page.waitForResponse((response) => response.url().endsWith('/api/auth/login'))
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    return (await login).status()
+  })).toBe(200)
 }
 
 async function signOut(page: Page) {
@@ -92,6 +96,7 @@ test('saves from cards and guides, displays regions together, and removes by key
 })
 
 test('recovers from a list failure and keeps saved places private across account changes', async ({ page }) => {
+  test.slow() // Five account requests may need to wait for the shared Nginx rate limit.
   await page.setViewportSize({ width: 390, height: 844 })
   const first = await registerTraveler(page)
   const second = await registerTraveler(page)

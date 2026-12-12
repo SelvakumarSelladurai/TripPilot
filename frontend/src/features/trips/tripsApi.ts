@@ -31,6 +31,8 @@ import type {
   TripUpdate,
 } from '@/types/trips'
 
+import { clearAllOfflineTrips, reconcileOfflineTrips, removeOfflineTrip } from './offlineTripsStorage'
+
 type TripRequestError = { status: number | 'network' }
 type TripKey = { username: string; id: string }
 
@@ -38,7 +40,11 @@ async function request<T>(load: () => Promise<T>) {
   try {
     return { data: await load() }
   } catch (error) {
-    return { error: { status: error instanceof ApiError ? error.status : 'network' } as TripRequestError }
+    if (error instanceof ApiError && error.status === 401) await clearAllOfflineTrips()
+    const status: TripRequestError['status'] = error instanceof ApiError
+      ? error.status
+      : error instanceof TypeError ? 'network' : 500
+    return { error: { status } }
   }
 }
 
@@ -63,7 +69,11 @@ export const tripsApi = createApi({
   tagTypes: ['Trip', 'TripList', 'TripRoute', 'TripInvitations', 'TripShare', 'TripCollaborators'],
   endpoints: (build) => ({
     getTrips: build.query<TripSummary[], string>({
-      queryFn: (_, { signal }) => request(() => fetchTrips(signal)),
+      queryFn: (username, { signal }) => request(async () => {
+        const trips = await fetchTrips(signal)
+        await reconcileOfflineTrips(username, trips)
+        return trips
+      }),
       providesTags: (_, __, username) => [listTag(username)],
     }),
     getTripInvitations: build.query<TripInvitation[], string>({
@@ -75,13 +85,22 @@ export const tripsApi = createApi({
       invalidatesTags: (_, error, { username }) => error ? [] : [invitationsTag(username), listTag(username)],
     }),
     leaveOrDeclineTrip: build.mutation<null, TripKey>({
-      queryFn: ({ id }, { signal }) => command(() => leaveOrDeclineTrip(id, signal)),
+      queryFn: ({ id, username }, { signal }) => command(async () => {
+        await leaveOrDeclineTrip(id, signal)
+        await removeOfflineTrip(id, username)
+      }),
       invalidatesTags: (_, error, key) => error
         ? []
         : [invitationsTag(key.username), listTag(key.username), tripTag(key)],
     }),
     getTrip: build.query<TripDetail, TripKey>({
-      queryFn: ({ id }, { signal }) => request(() => fetchTrip(id, signal)),
+      queryFn: async ({ id, username }, { signal }) => {
+        const result = await request(() => fetchTrip(id, signal))
+        if (result.error?.status === 403 || result.error?.status === 404) {
+          await removeOfflineTrip(id, username)
+        }
+        return result
+      },
       providesTags: (_, __, key) => [tripTag(key)],
     }),
     getTripRoute: build.query<TripRoadRoute, TripKey & { revision: number; day?: number }>({
@@ -99,7 +118,10 @@ export const tripsApi = createApi({
         : [],
     }),
     deleteTrip: build.mutation<null, TripKey>({
-      queryFn: ({ id }, { signal }) => command(() => deleteTrip(id, signal)),
+      queryFn: ({ id, username }, { signal }) => command(async () => {
+        await deleteTrip(id, signal)
+        await removeOfflineTrip(id, username)
+      }),
       invalidatesTags: (_, error, { username }) => error ? [] : [listTag(username)],
     }),
     getTripShare: build.query<TripShare, TripKey>({
@@ -148,6 +170,7 @@ export const {
   useAcceptTripInvitationMutation,
   useLeaveOrDeclineTripMutation,
   useGetTripQuery,
+  useLazyGetTripQuery,
   useGetTripRouteQuery,
   useCreateTripMutation,
   useUpdateTripMutation,

@@ -47,6 +47,7 @@ export function OfflineTripView({
           <h1 className="wrap-anywhere">{trip.title}</h1>
           <p className="mt-2 text-muted">
             {trip.day_count} {trip.day_count === 1 ? 'day' : 'days'} · {trip.stop_count} {trip.stop_count === 1 ? 'stop' : 'stops'}
+            {trip.access_role !== 'owner' && ` · Shared by @${trip.owner_username}`}
             {dateRange ? ` · ${dateRange}` : ''}
           </p>
           <div className="mt-[0.85rem] flex flex-wrap items-center gap-2">
@@ -72,7 +73,7 @@ export function OfflineTripView({
           <WifiOff size={18} aria-hidden="true" />
           <p>
             Offline copy (read-only) · Last refreshed{' '}
-            <time dateTime={refreshedAt}>{formatRefreshTimestamp(refreshedAt)}</time>. Reconnect to edit stops or load the map.
+            <time dateTime={refreshedAt}>{formatRefreshTimestamp(refreshedAt)}</time>. Reconnect to check access and see the latest itinerary.
           </p>
         </div>
 
@@ -151,6 +152,7 @@ export function OfflineTripView({
                     )}
                     <span className={item.completed ? 'line-through text-muted wrap-anywhere' : 'text-ink wrap-anywhere'}>
                       {item.label}
+                      <span className="sr-only">{item.completed ? ' (completed)' : ' (pending)'}</span>
                     </span>
                   </li>
                 ))}

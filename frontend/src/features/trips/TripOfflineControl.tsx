@@ -1,10 +1,7 @@
 import { CheckCircle2, HardDriveDownload, RefreshCw, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
-import { tripsApi } from '@/features/trips/tripsApi'
-import { useAppDispatch } from '@/hooks/store'
-import { ApiError } from '@/services/apiClient'
-import { fetchTrip } from '@/services/tripService'
+import { useLazyGetTripQuery } from '@/features/trips/tripsApi'
 import type { TripDetail } from '@/types/trips'
 import { formatRefreshTimestamp } from '@/utils/tripDates'
 import { btnNav, tripPanel } from '@/utils/ui'
@@ -25,28 +22,10 @@ export function TripOfflineControl({
   username: string
   disabled?: boolean
 }) {
-  const dispatch = useAppDispatch()
-  const [snapshot, setSnapshot] = useOfflineSnapshot(username, trip.id)
+  const [loadTrip] = useLazyGetTripQuery()
+  const snapshot = useOfflineSnapshot(username, trip.id)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-
-  useEffect(() => {
-    if (!snapshot) return
-    if (
-      snapshot.trip.revision === trip.revision
-      && snapshot.trip.title === trip.title
-      && snapshot.trip.stop_count === trip.stop_count
-    ) {
-      return
-    }
-    let cancelled = false
-    void saveOfflineTrip(username, trip).then((updated) => {
-      if (!cancelled) setSnapshot(updated)
-    }).catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [snapshot, trip, username, setSnapshot])
 
   async function saveCurrentTrip() {
     if (busy || disabled) return
@@ -54,41 +33,11 @@ export function TripOfflineControl({
     setError('')
     try {
       await ensureOfflineAppShellReady()
-      const saved = await saveOfflineTrip(username, trip)
-      setSnapshot(saved)
+      // Never create a new download from stale editor props after access changes.
+      const latest = await loadTrip({ username, id: trip.id }).unwrap()
+      await saveOfflineTrip(username, latest)
     } catch {
-      setError('Couldn’t save this trip on your device. Try again.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function refreshOfflineCopy() {
-    if (busy || disabled) return
-    setBusy(true)
-    setError('')
-    const controller = new AbortController()
-    try {
-      const latest = await fetchTrip(trip.id, controller.signal)
-      await ensureOfflineAppShellReady()
-      const saved = await saveOfflineTrip(username, latest)
-      setSnapshot(saved)
-      if (latest.revision !== trip.revision) {
-        dispatch(
-          tripsApi.util.invalidateTags([
-            { type: 'Trip', id: `${username}/${trip.id}` },
-            { type: 'TripList', id: username },
-          ]),
-        )
-      }
-    } catch (err) {
-      if (err instanceof ApiError && (err.status === 401 || err.status === 404)) {
-        await removeOfflineTrip(trip.id, username)
-        setSnapshot(null)
-        setError(err.status === 401 ? 'Your session expired.' : 'This trip is no longer available.')
-      } else {
-        setError('Couldn’t refresh the offline copy. Check your connection and try again.')
-      }
+      setError('Couldn’t save this trip. Check your connection and device storage, then try again.')
     } finally {
       setBusy(false)
     }
@@ -100,7 +49,6 @@ export function TripOfflineControl({
     setError('')
     try {
       await removeOfflineTrip(trip.id, username)
-      setSnapshot(null)
     } finally {
       setBusy(false)
     }
@@ -113,6 +61,11 @@ export function TripOfflineControl({
       <h2 className="flex items-center gap-[0.45rem] text-[1.5rem]" id="trip-offline-access">
         <HardDriveDownload className="shrink-0 text-brand-700" size={20} aria-hidden="true" /> Offline access
       </h2>
+      {trip.access_role !== 'owner' && (
+        <p className="mt-2 text-sm text-muted">
+          We’ll check your access when you reconnect and remove this copy if sharing has ended.
+        </p>
+      )}
       {loading ? (
         <p className="mt-2 text-sm text-muted" role="status">Checking offline storage…</p>
       ) : snapshot ? (
@@ -131,7 +84,7 @@ export function TripOfflineControl({
               className={btnNav}
               type="button"
               disabled={busy || disabled}
-              onClick={() => void refreshOfflineCopy()}
+              onClick={() => void saveCurrentTrip()}
             >
               <RefreshCw size={16} aria-hidden="true" /> {busy ? 'Refreshing…' : 'Refresh offline copy'}
             </button>

@@ -10,6 +10,8 @@ and `backend/` (FastAPI), run together by `compose.yaml` (db → backend → fro
 destination discovery site, catalog-backed Travel Buddy with optional Gemini synthesis,
 username accounts with PostgreSQL-backed sessions, private bookmarks, and trip itineraries with
 optional Gemini drafting and sharing.
+**Phases 12–17** add saved Buddy conversations, dates and checklists, road routes,
+collaboration, and read-only offline copies for owners and accepted collaborators.
 
 ## Commands
 
@@ -62,6 +64,11 @@ running it.
   regions and bookmark mutations require the same request header as account mutations.
 - Trip routes are account-scoped. Replace ordered stops and update the trip revision in the
   same transaction. Reject stale revisions before making any changes.
+- Offline trip downloads live in IndexedDB and never grant server access. Only fall back
+  when disconnected. Recheck access before saving or refreshing. Reconcile downloads against
+  the complete authenticated trip list on reconnect. If that endpoint becomes paginated or
+  filtered, fetch all accessible IDs before pruning. Keep API responses, public share pages
+  and map tiles out of the service worker cache. Test offline reloads against the Compose build.
 - Trip drafts use canonical catalog stops and remain transient until the traveler saves a trip.
   Apply saved-only filters before any provider call, and validate that every returned slug
   came from the destination candidates sent to Gemini.
