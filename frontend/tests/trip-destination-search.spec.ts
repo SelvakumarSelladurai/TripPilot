@@ -209,7 +209,7 @@ test('respects editor, viewer, and offline permissions for in-trip destination s
     const collaboratorName = await signInNewAccount(collaboratorPage, 'collab18')
 
     const created = await ownerPage.request.post('/api/trips', {
-      data: { title: 'Permission Check Trip', day_count: 1 },
+      data: { title: 'Permission Check Trip', day_count: 2 },
       headers: { 'X-TripPilot-Auth': '1' },
     })
     expect(created.status()).toBe(201)
@@ -227,6 +227,7 @@ test('respects editor, viewer, and offline permissions for in-trip destination s
     await collaboratorPage.getByRole('button', { name: 'Accept invitation to Permission Check Trip' }).click()
     await collaboratorPage.getByRole('link', { name: /Permission Check Trip/ }).click()
     await expect(collaboratorPage.getByText(/View-only access/)).toBeVisible()
+    await expect(collaboratorPage.getByRole('button', { name: 'Delete day', exact: true })).toHaveCount(0)
     await expect(collaboratorPage.getByRole('region', { name: /Add to Day/ })).toHaveCount(0)
     await expect(collaboratorPage.getByRole('button', { name: 'Add your first destination' })).toHaveCount(0)
 
@@ -235,6 +236,7 @@ test('respects editor, viewer, and offline permissions for in-trip destination s
     await collaboratorPage.reload()
     const editorAddPanel = collaboratorPage.getByRole('region', { name: 'Add to Day 1' })
     await expect(editorAddPanel).toBeVisible()
+    await expect(collaboratorPage.getByRole('button', { name: 'Delete day', exact: true })).toBeEnabled()
     await editorAddPanel.getByRole('searchbox', { name: 'Destination name or alias' }).fill('Vizag')
     await expect(editorAddPanel.getByText('Visakhapatnam, Andhra Pradesh')).toBeVisible()
     await editorAddPanel.getByRole('button', { name: 'Quick add Visakhapatnam to Day 1' }).click()
@@ -242,6 +244,7 @@ test('respects editor, viewer, and offline permissions for in-trip destination s
     await expect(itinerary.getByRole('link', { name: 'Visakhapatnam', exact: true })).toBeVisible()
 
     // Save for offline and go offline -> remains strictly read-only
+    await collaboratorPage.getByRole('button', { name: 'Trip settings', exact: true }).click()
     await collaboratorPage.getByRole('button', { name: 'Save for offline' }).click()
     await expect(collaboratorPage.getByText('Saved on this device (read-only)')).toBeVisible()
     await collaboratorContext.setOffline(true)

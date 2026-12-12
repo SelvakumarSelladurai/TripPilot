@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useLazyGetTripQuery, useLazyGetTripRouteQuery } from '@/features/trips/tripsApi'
 import type { TripDetail } from '@/types/trips'
 import { formatRefreshTimestamp } from '@/utils/tripDates'
-import { btnNav, tripPanel } from '@/utils/ui'
+import { btnNav } from '@/utils/ui'
 
 import {
   ensureOfflineAppShellReady,
@@ -67,10 +67,10 @@ export function TripOfflineControl({
   const loading = snapshot === undefined
 
   return (
-    <section className={`${tripPanel} block`} aria-labelledby="trip-offline-access">
-      <h2 className="flex items-center gap-[0.45rem] text-[1.5rem]" id="trip-offline-access">
+    <section className="mt-3" aria-labelledby="trip-offline-access">
+      <h3 className="flex items-center gap-[0.45rem] text-[1.2rem]" id="trip-offline-access">
         <HardDriveDownload className="shrink-0 text-brand-700" size={20} aria-hidden="true" /> Offline access
-      </h2>
+      </h3>
       {trip.access_role !== 'owner' && (
         <p className="mt-2 text-sm text-muted">
           We’ll check your access when you reconnect and remove this copy if sharing has ended.

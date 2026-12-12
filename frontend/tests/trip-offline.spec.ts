@@ -89,6 +89,7 @@ test('saves a trip offline for read-only viewing in airplane mode and removes pr
   })
 
   const tilesBeforeSave = tileRequests
+  await page.getByRole('button', { name: 'Trip settings', exact: true }).click()
   await page.getByRole('button', { name: 'Save for offline' }).press('Enter')
   await expect(page.getByText('Saved on this device (read-only)')).toBeVisible()
   await expect(page.getByText(/Last refreshed/)).toBeVisible()
@@ -157,6 +158,7 @@ test('saves a trip offline for read-only viewing in airplane mode and removes pr
   // Reconnect and verify Refresh offline copy pulls external edits and Remove download cleans IndexedDB.
   await context.setOffline(false)
   await page.goto(`/trips/${offlineTripId}`)
+  await page.getByRole('button', { name: 'Trip settings', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Rename trip' })).toBeVisible()
 
   const latestRes = await page.request.get(`/api/trips/${offlineTripId}`)
@@ -183,6 +185,7 @@ test('saves a trip offline for read-only viewing in airplane mode and removes pr
   // Reconnect, re-download, verify CacheStorage excludes private/external URLs, then sign out cleanly.
   await context.setOffline(false)
   await page.goto(`/trips/${offlineTripId}`)
+  await page.getByRole('button', { name: 'Trip settings', exact: true }).click()
   await page.getByRole('button', { name: 'Save for offline' }).click()
   await expect(page.getByText('Saved on this device (read-only)')).toBeVisible()
   expect((await readOfflineDbCounts(page)).trips).toBe(1)
@@ -241,6 +244,7 @@ test('replaces previous account offline data when signing in with a different ac
   const { id: tripAId } = await created.json() as { id: string }
 
   await page.goto(`/trips/${tripAId}`)
+  await page.getByRole('button', { name: 'Trip settings', exact: true }).click()
   await page.getByRole('button', { name: 'Save for offline' }).click()
   await expect(page.getByText('Saved on this device (read-only)')).toBeVisible()
   expect((await readOfflineDbCounts(page)).trips).toBe(1)
@@ -253,6 +257,7 @@ test('replaces previous account offline data when signing in with a different ac
   expect(other.status()).toBe(201)
   const { id: otherId } = await other.json() as { id: string }
   await page.goto(`/trips/${otherId}`)
+  await page.getByRole('button', { name: 'Trip settings', exact: true }).click()
   await page.getByRole('button', { name: 'Save for offline' }).click()
   await expect(page.getByText('Saved on this device (read-only)')).toBeVisible()
   expect((await readOfflineDbCounts(page)).trips).toBe(2)
@@ -294,6 +299,7 @@ test('a denied refresh removes the shared download from an offline print tab', a
   await page.route(`**/api/trips/${id}`, (route) => route.fulfill({ json: trip }))
   await page.route(`**/api/trips/${id}/route?*`, (route) => route.fulfill({ json: { legs: [] } }))
   await page.goto(`/trips/${id}`)
+  await page.getByRole('button', { name: 'Trip settings', exact: true }).click()
   await page.getByRole('button', { name: 'Save for offline' }).click()
   await expect(page.getByText('Saved on this device (read-only)')).toBeVisible()
 
