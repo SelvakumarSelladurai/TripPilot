@@ -97,6 +97,7 @@ export function MainLayout() {
   const { currentData: destination } = useGetDestinationQuery(destinationSlug ?? '', { skip: !destinationSlug })
   const region = useDestinationRegion(destination?.state)
   const locationFor = (path: string) => withDestinationState(path, region.state)
+  const [showBuddyHint, setShowBuddyHint] = useState(true)
   const previousPath = useRef(pathname)
   const main = useRef<HTMLElement>(null)
 
@@ -130,7 +131,7 @@ export function MainLayout() {
             <small className="col-span-full border-t border-rule pt-[0.9rem]">© {new Date().getFullYear()} TripPilot</small>
           </div>
         </footer>
-        <BuddyWidget key={pathname} />
+        <BuddyWidget key={pathname} showHint={showBuddyHint} dismissHint={() => setShowBuddyHint(false)} />
         <ScrollRestoration />
       </div>
     </BuddyConversationProvider>
