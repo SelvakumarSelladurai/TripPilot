@@ -1,6 +1,6 @@
 import { apiRequest } from '@/services/apiClient'
 import { authHeaders } from '@/services/authService'
-import type { ExpensePlan, ExpenseSummary } from '@/types/expenses'
+import type { ExpenseUpdate, ExpenseSummary } from '@/types/expenses'
 import type { JourneyRoute, TransportSettings } from '@/types/transport'
 import type {
   CollaboratorRole,
@@ -124,7 +124,7 @@ export function fetchExpenses(id: string, signal: AbortSignal) {
   return apiRequest<ExpenseSummary>(`${tripPath(id)}/expenses`, { signal })
 }
 
-export function saveExpenses(id: string, body: ExpensePlan, signal: AbortSignal) {
+export function saveExpenses(id: string, body: ExpenseUpdate, signal: AbortSignal) {
   return apiRequest<ExpenseSummary>(`${tripPath(id)}/expenses`, {
     method: 'PUT', headers: authHeaders, body, signal,
   })

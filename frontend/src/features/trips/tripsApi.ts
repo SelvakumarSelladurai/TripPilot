@@ -22,7 +22,7 @@ import {
   updateTripCollaboratorRole,
   updateTripTransport,
 } from '@/services/tripService'
-import type { ExpensePlan, ExpenseSummary } from '@/types/expenses'
+import type { ExpenseUpdate, ExpenseSummary } from '@/types/expenses'
 import type { JourneyRoute, TransportSettings } from '@/types/transport'
 import type {
   CollaboratorRole,
@@ -75,7 +75,7 @@ export const tripsApi = createApi({
     getExpenses: build.query<ExpenseSummary, TripKey>({
       queryFn: ({ id }, { signal }) => request(() => fetchExpenses(id, signal)),
     }),
-    saveExpenses: build.mutation<ExpenseSummary, TripKey & { plan: ExpensePlan }>({
+    saveExpenses: build.mutation<ExpenseSummary, TripKey & { plan: ExpenseUpdate }>({
       queryFn: ({ id, plan }, { signal }) => request(() => saveExpenses(id, plan, signal)),
     }),
     getTrips: build.query<TripSummary[], string>({

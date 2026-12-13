@@ -219,12 +219,23 @@ Open **Budget & expenses** below the trip route. Set an optional INR budget, the
 actual expenses with a category, payer and comma-separated list of people sharing the cost.
 Include the payer in that list if they owe a share. Use consistent names across expenses.
 Names ignore case and are independent of TripPilot accounts. For two people with the same
-name, use distinct labels. Each expense splits equally, assigning leftover paise in list order.
+name, use distinct labels. Choose a split method for each expense.
+
+- **Equal shares** divides the cost evenly. Extra paise go to the first names listed.
+- **Exact amounts** accepts rupee amounts with up to two decimals that total the expense.
+- **Percentages** requires a total of 100%. TripPilot assigns leftover paise to the largest
+  fractional remainders, breaking ties in participant order.
 
 The panel shows spending by category, money left or over budget, and each person's net
 balance. For example, if Mira pays ₹101 for herself and Dev, Mira gets back ₹50.50 and Dev
 owes ₹50.50. TripPilot does not transfer money. Route estimates appear separately and
 never count as spending. Clear the budget by saving an empty amount.
+
+Under **Suggested repayments**, select **Record repayment** after someone has paid.
+Confirm the full amount or enter a partial payment. Open **Repayment history** to undo
+a mistaken entry. The panel keeps up to 500 records per trip. Editing or deleting expenses
+preserves previous payments and recalculates who owes what. For example, removing an
+already settled expense may mean the original payer now owes a refund.
 
 Owners and accepted editors can change the budget and up to 200 expenses. Accepted viewers
 can read them. The panel is online only and excluded from public links, printouts and offline
@@ -235,8 +246,8 @@ downloads. Reopen it to refresh. If a save conflicts, reload and reapply the cha
 | Endpoint | Behavior |
 | --- | --- |
 | `GET /api/trips` | List the signed-in account’s trips |
-| `GET /api/trips/{id}/expenses` | Read the private budget, expenses, totals, balances and expense revision in a single response |
-| `PUT /api/trips/{id}/expenses` | Replace the budget and ordered expenses using integer paise and the current expense revision. Stale writes return 409 |
+| `GET /api/trips/{id}/expenses` | Read the private budget, expenses, totals, balances, repayment history, suggestions and expense revision |
+| `PUT /api/trips/{id}/expenses` | Send the current expense revision and either the budget and ordered expenses, a repayment (`record`) or a repayment ID (`undo`). Stale writes return 409 |
 | `POST /api/trips` | Create a trip with a title, day count, and optional start date, stops, or checklist |
 | `GET /api/trips/{id}` | Read the ordered itinerary, dates, stop details, checklist, and current revision |
 | `GET /api/trips/{id}/route` | Read road route geometry, distance, and duration estimates (optional `day`) |
@@ -542,3 +553,4 @@ trippilot/
 - **Phase 19** — transport selection, distance, travel time, and trip cost estimates ✅
 - **Phase 20** — day schedules, visit durations, and travel-time conflict warnings ✅
 - **Phase 21** — trip budgets, categorized expenses and equal splits ✅
+- **Phase 22** — exact and percentage splits, repayment suggestions and history ✅

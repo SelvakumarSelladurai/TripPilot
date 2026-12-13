@@ -2,14 +2,14 @@ import { ChevronDown, Wallet } from 'lucide-react'
 import { useState, type SubmitEvent } from 'react'
 
 import { useAppDispatch } from '@/hooks/store'
-import { categories, type Category, type Expense, type ExpensePlan, type ExpenseSummary } from '@/types/expenses'
+import { categories, type Category, type Expense, type ExpensePlan, type ExpenseSummary, type ExpenseUpdate } from '@/types/expenses'
 import type { JourneyTotals } from '@/types/transport'
 import { btnNav, textLink, tripInput, tripPanel } from '@/utils/ui'
 
+import { currency, hundredths, money } from './expenseAmounts'
+import { Repayments, RepaymentForm, type PaymentAction } from './Repayments'
 import { tripsApi } from './tripsApi'
 
-const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' })
-const money = (paise: number) => currency.format(paise / 100)
 const field = 'grid min-w-0 gap-1 text-sm font-semibold'
 const input = tripInput + ' w-full'
 
@@ -36,7 +36,7 @@ function ExpenseLedger({ id, username, canEdit, estimate }: Props) {
   const dispatch = useAppDispatch()
   const query = tripsApi.useGetExpensesQuery(key, { refetchOnMountOrArgChange: true })
   const [save, mutation] = tripsApi.useSaveExpensesMutation()
-  const [action, setAction] = useState<Action | null>(null)
+  const [action, setAction] = useState<Action | PaymentAction | null>(null)
   const data = query.currentData
   const status = mutation.error && 'status' in mutation.error ? mutation.error.status : null
 
@@ -56,7 +56,7 @@ function ExpenseLedger({ id, username, canEdit, estimate }: Props) {
     setAction(null)
   }
 
-  async function commit(plan: ExpensePlan) {
+  async function commit(plan: ExpenseUpdate) {
     const result = await save({ ...key, plan })
     if (result.data) {
       dispatch(tripsApi.util.updateQueryData('getExpenses', key, () => result.data))
@@ -67,6 +67,7 @@ function ExpenseLedger({ id, username, canEdit, estimate }: Props) {
   return (
     <div className="mt-4 grid min-w-0 gap-4">
       <Summary data={data} estimate={estimate} />
+      <Repayments data={data} onSelect={canEdit && !action ? setAction : undefined} />
       {canEdit && !action && (
         <div className="flex flex-wrap gap-3">
           <button className={btnNav} onClick={() => setAction('budget')}>
@@ -82,6 +83,8 @@ function ExpenseLedger({ id, username, canEdit, estimate }: Props) {
         <p role="alert">Someone updated these expenses. Reload to discard this draft and see their changes.{' '}
           <button className={textLink} onClick={() => { close(); void query.refetch() }}>Reload expenses</button>
         </p>
+      ) : action && typeof action === 'object' && !('index' in action) ? (
+        <RepaymentForm action={action} revision={data.revision} busy={mutation.isLoading} cancel={close} commit={commit} />
       ) : action && (
         <ExpenseForm action={action} data={data} username={username} cancel={close}
           busy={mutation.isLoading} commit={commit} />
@@ -95,7 +98,11 @@ function ExpenseLedger({ id, username, canEdit, estimate }: Props) {
           <li key={index} className="flex flex-wrap items-center justify-between gap-2 py-3">
             <div className="min-w-0 wrap-anywhere">
               <strong>{item.label} · {money(item.amount_paise)}</strong>
-              <p className="text-sm text-muted">{item.category} · Paid by {item.payer} · Split among {item.participants.join(', ')}</p>
+              <p className="text-sm text-muted">{item.category} · Paid by {item.payer} · {item.split_type === 'equal' ? 'Split equally' : 'Custom split'} · {item.participants.map((name, i) => {
+                const value = item.shares?.[i]
+                if (value == null) return name
+                return name + ' ' + (item.split_type === 'exact' ? money(value) : value / 100 + '%')
+              }).join(', ')}</p>
             </div>
             {canEdit && !action && (
               <div className="flex gap-3 text-sm">
@@ -131,7 +138,7 @@ function Summary({ data, estimate }: { data: ExpenseSummary; estimate?: JourneyT
             Route estimate {currency.format(Number(estimate.total_cost))}{estimate.cost_partial && ' (partial)'} excluded from spending</p>
         )}
       </div>
-      {data.expenses.length > 0 && (
+      {Object.keys(data.balances_paise).length > 0 && (
         <div>
           <h3 className="text-lg">Group balances</h3>
           <ul className="max-h-48 overflow-y-auto text-sm">
@@ -158,25 +165,31 @@ function ExpenseForm({ action, data, username, commit, busy, cancel }: {
   const remove = typeof action === 'object' && action.remove
   const initial = budget ? data.budget_paise : item?.amount_paise
   const [error, setError] = useState('')
+  const [split, setSplit] = useState<Expense['split_type']>(item?.split_type ?? 'equal')
+  const [people, setPeople] = useState(item?.participants.join(', ') ?? username)
+  const participants = people.split(',').map(name => name.trim())
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
     const read = (name: string) => String(fields.get(name) ?? '').trim()
     const amount = read('amount')
-    const [whole, fraction = ''] = amount.split('.')
-    const paise = Number(whole) * 100 + Number(fraction.padEnd(2, '0'))
+    const paise = hundredths(amount)
     const plan = { revision: data.revision, budget_paise: data.budget_paise, expenses: [...data.expenses] }
     if (remove) plan.expenses.splice(index, 1)
     else if (budget) plan.budget_paise = amount ? paise : null
     else {
-      const participants = read('people').split(',').map(name => name.trim())
+      const shares = split === 'equal' ? null : participants.map((_, i) => hundredths(read('share-' + i)))
       if (!read('label') || !read('payer') || paise <= 0) return setError('Enter a name, payer and positive amount.')
       if (participants.length > 50 || participants.some(name => !name || name.length > 40)
         || new Set(participants.map(name => name.toLowerCase())).size !== participants.length) {
         return setError('Enter up to 50 distinct names of 1–40 characters each.')
       }
+      if (shares && shares.reduce((sum, share) => sum + share, 0) !== (split === 'exact' ? paise : 10000)) {
+        return setError('Shares must add up to ' + (split === 'exact' ? money(paise) : '100%') + '.')
+      }
       const entry: Expense = {
+        split_type: split, shares,
         label: read('label'), category: read('category') as Category, amount_paise: paise,
         payer: read('payer'), participants,
       }
@@ -210,10 +223,28 @@ function ExpenseForm({ action, data, username, commit, busy, cancel }: {
               <label className={field}>Paid by
                 <input className={input} required name="payer" pattern="[^,]+" maxLength={40} defaultValue={item?.payer ?? username} />
               </label>
-              <label className={field + ' sm:col-span-2'}>Split equally among
-                <input className={input} required name="people" defaultValue={item?.participants.join(', ') ?? username} />
-                <span className="font-normal text-muted">Separate names with commas. Include the payer if they share the cost. Extra paise go to the first names listed.</span>
+              <label className={field}>Split method
+                <select className={input} value={split} onChange={event => setSplit(event.target.value as Expense['split_type'])}>
+                  <option value="equal">Equal shares</option>
+                  <option value="exact">Exact amounts</option>
+                  <option value="percentage">Percentages</option>
+                </select>
               </label>
+              <label className={field}>{split === 'equal' ? 'Split equally among' : 'Travelers'}
+                <input className={input} required name="people" value={people} onChange={event => setPeople(event.target.value)} />
+                <span className="font-normal text-muted">Separate names with commas. Include the payer if they share the cost.</span>
+              </label>
+              {split !== 'equal' && participants.slice(0, 50).map((person, index) => {
+                const original = item?.participants.indexOf(person) ?? -1
+                const share = item?.split_type === split ? item.shares?.[original] : undefined
+                return person && (
+                  <label key={JSON.stringify([split, person, index])} className={field + ' wrap-anywhere'}>
+                    {person} share ({split === 'exact' ? '₹' : '%'})
+                    <input className={input} name={'share-' + index} required inputMode="decimal"
+                      pattern="[0-9]{1,9}([.][0-9]{1,2})?" defaultValue={share == null ? '' : (share / 100).toFixed(2)} />
+                  </label>
+                )
+              })}
             </>}
           </div>
         )}
