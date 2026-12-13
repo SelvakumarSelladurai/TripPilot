@@ -2,6 +2,7 @@ import { Copy, Link2 } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 
+import type { TripShareUpdate } from '@/types/trips'
 import { signInFor } from '@/features/auth/signInNavigation'
 
 import { useGetTripShareQuery, useSetTripSharingMutation } from './tripsApi'
@@ -10,11 +11,7 @@ import { btnForest, btnNav, textLink, tripInput, tripPanel } from '@/utils/ui'
 export function TripSharing({ id, username }: { id: string; username: string }) {
   const heading = useId()
   const [copyStatus, setCopyStatus] = useState('')
-  const [optimisticFlags, setOptimisticFlags] = useState<{
-    token: string | null
-    share_notes: boolean
-    share_checklist: boolean
-  } | null>(null)
+  const [optimisticFlags, setOptimisticFlags] = useState<TripShareUpdate | null>(null)
   const linkField = useRef<HTMLInputElement>(null)
   const key = { id, username }
   const { currentData, isFetching, isError, error, refetch } = useGetTripShareQuery(key)
@@ -24,12 +21,7 @@ export function TripSharing({ id, username }: { id: string; username: string }) 
   const signedOut = failure && 'status' in failure && failure.status === 401
   const path = currentData?.token ? '/shared-trip#' + currentData.token : ''
   const url = path ? new URL(path, window.location.origin).href : ''
-  const shareNotes = optimisticFlags && optimisticFlags.token === currentData?.token
-    ? optimisticFlags.share_notes
-    : (currentData?.share_notes ?? false)
-  const shareChecklist = optimisticFlags && optimisticFlags.token === currentData?.token
-    ? optimisticFlags.share_checklist
-    : (currentData?.share_checklist ?? false)
+  const flags = { ...currentData, ...optimisticFlags }
 
   async function copy() {
     if (!url || pending) return
@@ -49,20 +41,12 @@ export function TripSharing({ id, username }: { id: string; username: string }) 
     void setSharing({ ...key, enabled })
   }
 
-  async function updateShareFlags(nextNotes: boolean, nextChecklist: boolean) {
-    if (!currentData) return
-    setOptimisticFlags({
-      token: currentData.token,
-      share_notes: nextNotes,
-      share_checklist: nextChecklist,
-    })
+  async function updateShareFlags(change: TripShareUpdate) {
+    if (!currentData?.token || pending) return
+    setOptimisticFlags(change)
     try {
-      await setSharing({
-        ...key,
-        enabled: true,
-        share_notes: nextNotes,
-        share_checklist: nextChecklist,
-      })
+      const result = await setSharing({ ...key, enabled: true, ...change })
+      if (result.data) await refetch()
     } finally {
       setOptimisticFlags(null)
     }
@@ -78,7 +62,7 @@ export function TripSharing({ id, username }: { id: string; username: string }) 
       <h2 className="flex items-center gap-[0.45rem] text-[1.5rem]" id={heading}>
         <Link2 className="shrink-0 text-brand-700" size={20} aria-hidden="true" /> Share trip
       </h2>
-      <p>Anyone with the link can view the itinerary and future edits. Personal notes and checklists stay private unless you include them.</p>
+      <p>Anyone with the link can view the itinerary and future edits. Personal notes, checklists and budget details stay private unless you include them.</p>
       {isError ? (
         <div role="alert">
           <p>Couldn’t load sharing settings.</p>
@@ -111,9 +95,9 @@ export function TripSharing({ id, username }: { id: string; username: string }) 
                 <input
                   className="checkbox checkbox-sm checkbox-primary rounded border-rule"
                   type="checkbox"
-                  checked={shareNotes}
+                  checked={flags.share_notes ?? false}
                   disabled={pending}
-                  onChange={(event) => void updateShareFlags(event.currentTarget.checked, shareChecklist)}
+                  onChange={(event) => void updateShareFlags({ share_notes: event.currentTarget.checked })}
                 />
                 Include personal stop notes
               </label>
@@ -121,12 +105,27 @@ export function TripSharing({ id, username }: { id: string; username: string }) 
                 <input
                   className="checkbox checkbox-sm checkbox-primary rounded border-rule"
                   type="checkbox"
-                  checked={shareChecklist}
+                  checked={flags.share_checklist ?? false}
                   disabled={pending}
-                  onChange={(event) => void updateShareFlags(shareNotes, event.currentTarget.checked)}
+                  onChange={(event) => void updateShareFlags({ share_checklist: event.currentTarget.checked })}
                 />
                 Include trip checklist
               </label>
+              <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm">
+                <input
+                  className="checkbox checkbox-sm checkbox-primary rounded border-rule"
+                  type="checkbox"
+                  checked={flags.share_budget ?? false}
+                  disabled={pending}
+                  aria-describedby={heading + '-budget'}
+                  onChange={event => void updateShareFlags({ share_budget: event.currentTarget.checked })}
+                />
+                Include budget and balances
+              </label>
+              <p id={heading + '-budget'} className="text-sm text-muted">
+                Anyone with this link can view and print current and future totals, categories,
+                traveler names, balances and suggested repayments. Expense descriptions and payment history stay private.
+              </p>
             </fieldset>
             <button className={textLink} type="button" disabled={pending} onClick={() => changeSharing(false)}>
               Turn off sharing

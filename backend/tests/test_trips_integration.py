@@ -892,10 +892,19 @@ def test_expense_access_revision_and_splits(
                 == 204
             )
             assert member.get(url).json() == result.json()
+            payment = {"revision": 2, "record": result.json()["suggestions"][0]}
+            assert member.put(url, headers=HEADERS, json=payment).status_code == 403
             clear = dict(revision=2, budget_paise=None, expenses=[])
             assert member.put(url, headers=HEADERS, json=clear).status_code == 403
             target = f"{collabs}/budget_member"
             assert owner.patch(target, headers=HEADERS, json={"role": "editor"}).status_code == 200
+            recorded = member.put(url, headers=HEADERS, json=payment).json()
+            assert recorded["balances_paise"]["Dev"] == 0
+            assert (
+                "repayments"
+                not in owner.post("/api/shared-trips/resolve", json={"token": token}).json()
+            )
+            clear["revision"] = recorded["revision"]
             assert member.put(url, headers=HEADERS, json=clear).status_code == 200
             assert owner.get(url).json()["spent_paise"] == 0
             assert owner.delete(target, headers=HEADERS).status_code == 204
@@ -903,3 +912,60 @@ def test_expense_access_revision_and_splits(
             assert member.put(url, headers=HEADERS, json=clear).status_code == 404
     finally:
         owner.cookies.clear()
+
+
+def test_custom_expenses_and_repayments(catalog_client: TestClient) -> None:
+    client = catalog_client
+    sign_in(client, "split_owner")
+    try:
+        trip = client.post(TRIPS, headers=HEADERS, json={"title": "Costs", "day_count": 1}).json()
+        url = f"{TRIPS}/{trip['id']}/expenses"
+
+        def save(revision, **changes):
+            return client.put(url, headers=HEADERS, json={"revision": revision, **changes})
+
+        item = dict(
+            label="Ride",
+            category="Transport",
+            amount_paise=10001,
+            payer="Mira",
+            participants=["Mira", "Dev"],
+            split_type="exact",
+            shares=[5000, 5001],
+        )
+        for invalid in (
+            {"shares": [10001]},
+            {"shares": [5000, 5000]},
+            {"shares": [-1, 10002]},
+            {"split_type": "percentage"},
+            {"split_type": "equal"},
+            {"shares": [True, 10000]},
+        ):
+            assert save(1, budget_paise=None, expenses=[{**item, **invalid}]).status_code == 422
+        saved = save(1, budget_paise=None, expenses=[item]).json()
+        assert saved["expenses"] == [item]
+        record = dict(sender="Dev", recipient="Mira", amount_paise=3000)
+        for invalid in (
+            {"sender": "Mira"},
+            {"recipient": "Lee"},
+            {"amount_paise": 5002},
+            {"amount_paise": 0},
+        ):
+            assert save(2, record={**record, **invalid}).status_code == 422
+        paid = save(2, record=record).json()
+        assert paid["balances_paise"] == {"Mira": 2001, "Dev": -2001}
+        assert paid["spent_paise"] == 10001
+        assert client.get(url).json() == paid
+        assert save(2, record=record).status_code == 409
+        settled = save(3, record=paid["suggestions"][0]).json()
+        assert settled["suggestions"] == []
+        assert settled["balances_paise"] == {"Mira": 0, "Dev": 0}
+        updated = save(4, budget_paise=20000, expenses=[]).json()
+        assert updated["spent_paise"] == 0
+        assert updated["repayments"] == settled["repayments"]
+        assert updated["balances_paise"] == {"Dev": 5001, "Mira": -5001}
+        undo = paid["repayments"][0]["id"]
+        assert save(5, undo=undo).json()["balances_paise"] == {"Dev": 2001, "Mira": -2001}
+        assert save(6, undo=undo).status_code == 422
+    finally:
+        client.cookies.clear()

@@ -22,7 +22,7 @@ import {
   updateTripCollaboratorRole,
   updateTripTransport,
 } from '@/services/tripService'
-import type { ExpensePlan, ExpenseSummary } from '@/types/expenses'
+import type { ExpenseUpdate, ExpenseSummary } from '@/types/expenses'
 import type { JourneyRoute, TransportSettings } from '@/types/transport'
 import type {
   CollaboratorRole,
@@ -31,6 +31,7 @@ import type {
   TripDetail,
   TripInvitation,
   TripShare,
+  TripShareUpdate,
   TripSummary,
   TripUpdate,
 } from '@/types/trips'
@@ -75,7 +76,7 @@ export const tripsApi = createApi({
     getExpenses: build.query<ExpenseSummary, TripKey>({
       queryFn: ({ id }, { signal }) => request(() => fetchExpenses(id, signal)),
     }),
-    saveExpenses: build.mutation<ExpenseSummary, TripKey & { plan: ExpensePlan }>({
+    saveExpenses: build.mutation<ExpenseSummary, TripKey & { plan: ExpenseUpdate }>({
       queryFn: ({ id, plan }, { signal }) => request(() => saveExpenses(id, plan, signal)),
     }),
     getTrips: build.query<TripSummary[], string>({
@@ -147,16 +148,16 @@ export const tripsApi = createApi({
       queryFn: ({ id }, { signal }) => request(() => fetchTripShare(id, signal)),
       providesTags: (_, __, key) => [tripShareTag(key)],
     }),
-    setTripSharing: build.mutation<TripShare, TripKey & { enabled: boolean; share_notes?: boolean; share_checklist?: boolean }>({
-      queryFn: ({ id, enabled, share_notes, share_checklist }, { signal }) => request(async () => {
+    setTripSharing: build.mutation<TripShare, TripKey & TripShareUpdate & { enabled: boolean }>({
+      queryFn: ({ id, enabled, share_notes, share_checklist, share_budget }, { signal }) => request(async () => {
         if (enabled) {
-          const options = share_notes !== undefined || share_checklist !== undefined
-            ? { share_notes, share_checklist }
+          const options = share_notes !== undefined || share_checklist !== undefined || share_budget !== undefined
+            ? { share_notes, share_checklist, share_budget }
             : undefined
           return enableTripShare(id, signal, options)
         }
         await disableTripShare(id, signal)
-        return { token: null, share_notes: false, share_checklist: false }
+        return { token: null, share_notes: false, share_checklist: false, share_budget: false }
       }),
       invalidatesTags: (_, error, key) => error ? [] : [tripShareTag(key)],
     }),

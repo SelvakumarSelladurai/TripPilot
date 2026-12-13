@@ -192,8 +192,8 @@ test('uses the region chosen in the directory for the homepage hero and search',
   await nav.getByRole('link', { name: 'Home', exact: true }).click()
   await expect(hero.getByRole('heading', { level: 1 })).toContainText('Delhi')
   await expect(hero.getByRole('img', { name: /India Gate/i })).toBeVisible()
-  await expect(hero.getByRole('link', { name: 'Photo credit for India Gate, New Delhi' }))
-    .toHaveAttribute('href', '/about?state=delhi#photo-new-delhi')
+  await expect(hero.getByRole('link', { name: 'Original image by Benison' }))
+    .toHaveAttribute('href', 'https://commons.wikimedia.org/wiki/File:India_Gate_from_Rajpath.jpg')
   await expect(featured.getByRole('link', { name: 'New Delhi', exact: true })).toBeVisible()
 })
 
@@ -218,7 +218,7 @@ for (const [layout, width] of [['mobile', 390], ['desktop', 1440]] as const) {
         const src = await photo.evaluate((image: HTMLImageElement) => image.currentSrc)
         expect(src.includes('-small-')).toBe(layout === 'mobile')
         sources.add(src)
-        await expect(hero.getByRole('link', { name: /^Photo credit for / })).toBeVisible()
+        await expect(hero.getByRole('link', { name: /^Original image by / })).toBeVisible()
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
       })
     }
@@ -253,11 +253,14 @@ test('navigates through collections, prompts, About, Buddy and custom 404 pages'
   await page.getByRole('link', { name: 'What should I try on a food trail?' }).click()
   await expect(page).toHaveURL(/\/destinations\/madurai#local_food$/)
   await expect(page.locator('#local_food')).toBeFocused()
-  await page.getByRole('link', { name: 'Photo credit', exact: true }).click()
-  await expect(page).toHaveURL(/\/about#photo-madurai$/)
-  await expect(page.getByRole('heading', { name: 'Photography credits' })).toBeVisible()
-  await expect(page.locator('.credits li').filter({ hasText: 'Valparai' })).toHaveCount(1)
-  await expect(page.locator('.credits li').filter({ hasText: 'India Gate' })).toHaveCount(1)
+  await expect(page.getByRole('link', { name: 'Original image by KennyOMG' })).toHaveAttribute('href', /commons.wikimedia.org/)
+  await nav.getByRole('link', { name: 'About' }).click()
+  await expect(page.getByRole('heading', { name: 'About TripPilot' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'A weekend from Madurai to the hills' })).toBeVisible()
+  await expect(page.getByText('Photography credits')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Photo credits' })).toHaveCount(0)
+  await page.getByText('Who can see my plans and expenses?').press('Enter')
+  await expect(page.getByText(/Trips start private/)).toBeVisible()
 
   await nav.getByRole('link', { name: 'AI Travel Buddy' }).click()
   await expect(page.getByRole('heading', { name: 'AI Travel Buddy', level: 1 })).toBeVisible()
@@ -342,3 +345,19 @@ for (const [viewport, columns] of [
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width)
   })
 }
+
+test('About keeps the selected region and supports keyboard reading at multiple widths', async ({ page }) => {
+  await page.goto('/about?state=kerala')
+  const main = page.getByRole('main')
+  await expect(main.getByRole('link', { name: 'Explore destinations' })).toHaveAttribute('href', '/destinations?state=kerala')
+  await expect(main.getByRole('link', { name: 'Ask Travel Buddy' })).toHaveAttribute('href', '/buddy?state=kerala')
+  await expect(main.locator('summary')).toHaveCount(6)
+  for (const summary of await main.locator('summary').all()) {
+    await summary.press('Enter')
+    await expect(summary.locator('..')).toHaveAttribute('open', '')
+  }
+  for (const width of [375, 820, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+  }
+})

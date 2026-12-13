@@ -219,24 +219,45 @@ Open **Budget & expenses** below the trip route. Set an optional INR budget, the
 actual expenses with a category, payer and comma-separated list of people sharing the cost.
 Include the payer in that list if they owe a share. Use consistent names across expenses.
 Names ignore case and are independent of TripPilot accounts. For two people with the same
-name, use distinct labels. Each expense splits equally, assigning leftover paise in list order.
+name, use distinct labels. Choose a split method for each expense.
+
+- **Equal shares** divides the cost evenly. Extra paise go to the first names listed.
+- **Exact amounts** accepts rupee amounts with up to two decimals that total the expense.
+- **Percentages** requires a total of 100%. TripPilot assigns leftover paise to the largest
+  fractional remainders, breaking ties in participant order.
 
 The panel shows spending by category, money left or over budget, and each person's net
 balance. For example, if Mira pays ₹101 for herself and Dev, Mira gets back ₹50.50 and Dev
 owes ₹50.50. TripPilot does not transfer money. Route estimates appear separately and
 never count as spending. Clear the budget by saving an empty amount.
 
+Under **Suggested repayments**, select **Record repayment** after someone has paid.
+Confirm the full amount or enter a partial payment. Open **Repayment history** to undo
+a mistaken entry. The panel keeps up to 500 records per trip. Editing or deleting expenses
+preserves previous payments and recalculates who owes what. For example, removing an
+already settled expense may mean the original payer now owes a refund.
+
 Owners and accepted editors can change the budget and up to 200 expenses. Accepted viewers
-can read them. The panel is online only and excluded from public links, printouts and offline
-downloads. Reopen it to refresh. If a save conflicts, reload and reapply the change.
+can read them. The full ledger stays online and private to these members. Reopen it to
+refresh. If a save conflicts, reload and reapply the change.
+
+To print a summary privately, select **Include budget and balances** in the online **Print view**.
+This choice applies only to that view. To include a summary on a public itinerary, the owner
+can select **Share trip → Include budget and balances** after creating a link. Both options
+start off. Anyone with an enabled link can view and print the budget, spending by category,
+traveler names, balances and suggested repayments, including future changes on reload.
+Traveler names may be account usernames. Expense descriptions, individual splits and
+repayment history remain private. Offline downloads exclude the summary. Disabling the
+option hides the summary on future loads. Previously printed or downloaded PDFs cannot
+be recalled.
 
 ### Trip API
 
 | Endpoint | Behavior |
 | --- | --- |
 | `GET /api/trips` | List the signed-in account’s trips |
-| `GET /api/trips/{id}/expenses` | Read the private budget, expenses, totals, balances and expense revision in a single response |
-| `PUT /api/trips/{id}/expenses` | Replace the budget and ordered expenses using integer paise and the current expense revision. Stale writes return 409 |
+| `GET /api/trips/{id}/expenses` | Read the private budget, expenses, totals, balances, repayment history, suggestions and expense revision |
+| `PUT /api/trips/{id}/expenses` | Send the current expense revision and either the budget and ordered expenses, a repayment (`record`) or a repayment ID (`undo`). Stale writes return 409 |
 | `POST /api/trips` | Create a trip with a title, day count, and optional start date, stops, or checklist |
 | `GET /api/trips/{id}` | Read the ordered itinerary, dates, stop details, checklist, and current revision |
 | `GET /api/trips/{id}/route` | Read road route geometry, distance, and duration estimates (optional `day`) |
@@ -301,7 +322,7 @@ after accepting. Edits check the current trip revision so collaborators do not s
 one another. Public share links remain strictly owner-managed and read-only.
 
 Open a trip and choose **Share trip** to create a read-only link. Anyone with the link can view
-the title, dates, and current itinerary without an account. Personal stop notes and trip
+the title, dates, and current itinerary without an account. Personal stop notes, budget summaries and trip
 checklist items stay private by default unless the owner explicitly chooses to include them in the
 share settings. The shared page links to destination guides and includes a print button. **Turn off
 sharing** blocks future loads of that link and resets those opt-in visibility settings. Re-enabling
@@ -317,14 +338,14 @@ including personal notes and checklist items.
 | `POST /api/trips/{id}/collaborators` | Owner-only invite for an existing account (`viewer` or `editor`) |
 | `PATCH /api/trips/{id}/collaborators/{username}` | Owner-only collaborator role update |
 | `DELETE /api/trips/{id}/collaborators/{username}` | Owner-only immediate access revocation |
-| `GET /api/trips/{id}/share` | Read the owner’s current share token (or null) and note/checklist share flags |
-| `PUT /api/trips/{id}/share` | Enable sharing or update note/checklist visibility options |
-| `DELETE /api/trips/{id}/share` | Revoke the current share link and reset note/checklist visibility |
+| `GET /api/trips/{id}/share` | Read the owner’s current share token (or null) and note, checklist and budget share flags |
+| `PUT /api/trips/{id}/share` | Enable sharing or update note, checklist and budget visibility options |
+| `DELETE /api/trips/{id}/share` | Revoke the current share link and reset all optional visibility settings |
 | `POST /api/shared-trips/resolve` | Read the public itinerary for an active token |
 
 Share and collaborator settings require the owner’s session. Mutations require `X-TripPilot-Auth: 1`. The
 public resolver returns the title, day and stop counts, optional start date, ordered catalog stops
-(including planned times, and notes only when shared), and checklist items only when shared. Share
+(including planned times, and notes only when shared), and any enabled checklist or budget summary. Share
 links keep the token in the URL fragment and the browser sends it to the resolver in the request
 body. Responses use `Cache-Control: no-store`.
 
@@ -415,10 +436,10 @@ layout tokens. Fraunces, DM Sans and Noto Sans Tamil are served locally. Destina
 from the API and is cached with Redux Toolkit Query. Search and collection selections live in
 the URL, so results can be bookmarked or reloaded.
 
-Home uses a photograph from the selected state or union territory, with a caption that links
-to its credit. Home and destination guides serve resized WebP photographs from Wikimedia
-Commons. The About page shows each source, author and license, including for resized copies
-under share-alike terms.
+Home and destination guides display resized WebP photographs from Wikimedia Commons.
+Their captions link directly to the source and license with the photographer’s name.
+About TripPilot introduces the planning workflow with a sample weekend and answers
+questions about guides, Travel Buddy, sharing, expenses and offline access.
 [Photography credits manifest](frontend/src/assets/photos/credits.json)
 
 Destination guides show a location map using the OpenStreetMap embed. The map loads as it
@@ -542,3 +563,4 @@ trippilot/
 - **Phase 19** — transport selection, distance, travel time, and trip cost estimates ✅
 - **Phase 20** — day schedules, visit durations, and travel-time conflict warnings ✅
 - **Phase 21** — trip budgets, categorized expenses and equal splits ✅
+- **Phase 22** — exact and percentage splits, repayment suggestions and history ✅
