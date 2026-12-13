@@ -33,7 +33,12 @@ def test_share_is_owner_controlled_read_only_and_revocable(
         path = f"/api/trips/{trip_id}"
         share = f"{path}/share"
         private = owner.get(share)
-        assert private.json() == {"token": None, "share_notes": False, "share_checklist": False}
+        assert private.json() == {
+            "token": None,
+            "share_notes": False,
+            "share_checklist": False,
+            "share_budget": False,
+        }
         assert private.headers["cache-control"] == "no-store"
         assert owner.put(share).status_code == 403
         assert owner.delete(share).status_code == 403
@@ -58,6 +63,7 @@ def test_share_is_owner_controlled_read_only_and_revocable(
                 "token": token,
                 "share_notes": False,
                 "share_checklist": False,
+                "share_budget": False,
             }
             assert "share_token" not in owner.get(path).json()
 
@@ -100,6 +106,7 @@ def test_share_is_owner_controlled_read_only_and_revocable(
                 "token": None,
                 "share_notes": False,
                 "share_checklist": False,
+                "share_budget": False,
             }
             revoked = other.post(RESOLVE, json={"token": token})
             assert revoked.status_code == 404
@@ -158,6 +165,7 @@ def test_share_keeps_personal_notes_and_checklist_private_unless_explicitly_shar
                 "token": token,
                 "share_notes": True,
                 "share_checklist": False,
+                "share_budget": False,
             }
             with_notes = guest.post(RESOLVE, json={"token": token}).json()
             assert with_notes["days"][0][0]["note"] == "Private hotel PIN 1234"
@@ -169,6 +177,7 @@ def test_share_keeps_personal_notes_and_checklist_private_unless_explicitly_shar
                 "token": token,
                 "share_notes": True,
                 "share_checklist": True,
+                "share_budget": False,
             }
             with_both = guest.post(RESOLVE, json={"token": token}).json()
             assert with_both["days"][0][0]["note"] == "Private hotel PIN 1234"
@@ -182,5 +191,60 @@ def test_share_keeps_personal_notes_and_checklist_private_unless_explicitly_shar
             re_shared = guest.post(RESOLVE, json={"token": re_enabled["token"]}).json()
             assert "note" not in re_shared["days"][0][0]
             assert "checklist" not in re_shared
+    finally:
+        owner.cookies.clear()
+
+
+def test_public_budget_is_opt_in_and_only_exposes_summary(catalog_client: TestClient):
+    owner = catalog_client
+    sign_in(owner, "budget_link")
+    try:
+        trip = owner.post(
+            "/api/trips", json={"title": "Group", "day_count": 1}, headers=HEADERS
+        ).json()
+        path = f"/api/trips/{trip['id']}"
+        share = f"{path}/share"
+        token = owner.put(share, headers=HEADERS).json()["token"]
+        item = dict(
+            label="Secret purchase",
+            category="Food",
+            payer="Mira",
+            participants=["Mira", "Dev"],
+            amount_paise=2000,
+        )
+        owner.put(
+            f"{path}/expenses",
+            headers=HEADERS,
+            json=dict(revision=1, budget_paise=3000, expenses=[item]),
+        )
+
+        def resolve():
+            return owner.post(RESOLVE, json={"token": token}).json()
+
+        assert "budget" not in resolve()
+        assert owner.put(share, headers=HEADERS, json={"share_budget": "true"}).status_code == 422
+        assert (
+            owner.put(share, headers=HEADERS, json={"share_budget": True}).json()["token"] == token
+        )
+        assert resolve()["budget"] == dict(
+            budget_paise=3000,
+            spent_paise=2000,
+            category_paise={"Food": 2000},
+            balances_paise={"Dev": -1000, "Mira": 1000},
+            suggestions=[dict(sender="Dev", recipient="Mira", amount_paise=1000)],
+        )
+        owner.put(
+            f"{path}/expenses",
+            headers=HEADERS,
+            json=dict(revision=2, record=dict(sender="Dev", recipient="Mira", amount_paise=1000)),
+        )
+        assert resolve()["budget"]["suggestions"] == []
+        assert "repayments" not in resolve()["budget"]
+        assert "Secret purchase" not in str(resolve())
+        owner.put(share, headers=HEADERS, json={"share_budget": False})
+        assert "budget" not in resolve()
+        owner.put(share, headers=HEADERS, json={"share_budget": True})
+        owner.delete(share, headers=HEADERS)
+        assert owner.put(share, headers=HEADERS).json()["share_budget"] is False
     finally:
         owner.cookies.clear()

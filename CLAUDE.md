@@ -67,7 +67,9 @@ running it.
   regions and bookmark mutations require the same request header as account mutations.
 - Trip routes are account-scoped. Replace ordered stops and update the trip revision in the
   same transaction. Reject stale revisions before making any changes.
-- Keep trip expenses online and separate from itinerary, offline, print, and public responses.
+- Keep the full expense ledger private and online. Private print can optionally show a summary.
+  Public links may include only the SharedBudget fields when the owner enables share_budget.
+  Default to false, reset on revocation and never add financial data to offline downloads.
   Owners and accepted editors write under the trip lock using the independent expense revision.
   Accepted viewers can read. Store exact shares in paise and percentage shares in basis points
   in participant order. Allocate extra paise in participant order for equal splits and by largest

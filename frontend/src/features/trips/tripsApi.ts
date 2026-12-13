@@ -31,6 +31,7 @@ import type {
   TripDetail,
   TripInvitation,
   TripShare,
+  TripShareUpdate,
   TripSummary,
   TripUpdate,
 } from '@/types/trips'
@@ -147,16 +148,16 @@ export const tripsApi = createApi({
       queryFn: ({ id }, { signal }) => request(() => fetchTripShare(id, signal)),
       providesTags: (_, __, key) => [tripShareTag(key)],
     }),
-    setTripSharing: build.mutation<TripShare, TripKey & { enabled: boolean; share_notes?: boolean; share_checklist?: boolean }>({
-      queryFn: ({ id, enabled, share_notes, share_checklist }, { signal }) => request(async () => {
+    setTripSharing: build.mutation<TripShare, TripKey & TripShareUpdate & { enabled: boolean }>({
+      queryFn: ({ id, enabled, share_notes, share_checklist, share_budget }, { signal }) => request(async () => {
         if (enabled) {
-          const options = share_notes !== undefined || share_checklist !== undefined
-            ? { share_notes, share_checklist }
+          const options = share_notes !== undefined || share_checklist !== undefined || share_budget !== undefined
+            ? { share_notes, share_checklist, share_budget }
             : undefined
           return enableTripShare(id, signal, options)
         }
         await disableTripShare(id, signal)
-        return { token: null, share_notes: false, share_checklist: false }
+        return { token: null, share_notes: false, share_checklist: false, share_budget: false }
       }),
       invalidatesTags: (_, error, key) => error ? [] : [tripShareTag(key)],
     }),

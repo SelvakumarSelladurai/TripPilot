@@ -15,6 +15,7 @@ from pydantic import (
 )
 
 from app.schemas.destinations import SLUG_MAX_LENGTH, SLUG_PATTERN
+from app.schemas.expenses import Category, Transfer
 
 TripTitle = Annotated[
     str,
@@ -171,6 +172,18 @@ class TripItinerary(TripOverview):
     checklist: list[TripChecklistItem] | None = None
 
 
+class SharedBudget(BaseModel):
+    budget_paise: int | None
+    spent_paise: int
+    category_paise: dict[Category, int]
+    balances_paise: dict[str, int]
+    suggestions: list[Transfer]
+
+
+class SharedItinerary(TripItinerary):
+    budget: SharedBudget | None = None
+
+
 class ScheduledTripStop(TripStop):
     visit_duration_minutes: VisitDuration | None = None
 
@@ -187,12 +200,14 @@ class TripShareUpdate(BaseModel):
 
     share_notes: bool | None = None
     share_checklist: bool | None = None
+    share_budget: bool | None = Field(default=None, strict=True)
 
 
 class TripShare(BaseModel):
     token: ShareToken | None
     share_notes: bool = False
     share_checklist: bool = False
+    share_budget: bool = False
 
 
 class ResolveTripShare(BaseModel):

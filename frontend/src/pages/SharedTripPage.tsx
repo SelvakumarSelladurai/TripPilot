@@ -6,14 +6,14 @@ import { ItineraryView } from '@/features/trips/ItineraryView'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { ApiError } from '@/services/apiClient'
 import { resolveTripShare } from '@/services/tripService'
-import type { TripItinerary } from '@/types/trips'
+import type { SharedItinerary } from '@/types/trips'
 import { btnForest, feedbackBox, pageContainer, sectionSpace } from '@/utils/ui'
 
 type SharedTripResult =
   | { status: 'loading' }
   | { status: 'unavailable' }
   | { status: 'error' }
-  | { status: 'ready'; trip: TripItinerary }
+  | { status: 'ready'; trip: SharedItinerary }
 
 export function SharedTripPage() {
   const { hash } = useLocation()
@@ -50,7 +50,7 @@ function SharedTrip({ token }: { token: string }) {
     }
   }, [attempt, retry, token, valid])
 
-  if (result.status === 'ready') return <ItineraryView trip={result.trip} />
+  if (result.status === 'ready') return <ItineraryView trip={result.trip} budget={result.trip.budget} />
   if (result.status === 'loading') return <p className={`${pageContainer} ${sectionSpace}`} role="status">Loading shared trip…</p>
 
   return (

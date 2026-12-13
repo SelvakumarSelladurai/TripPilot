@@ -238,8 +238,18 @@ preserves previous payments and recalculates who owes what. For example, removin
 already settled expense may mean the original payer now owes a refund.
 
 Owners and accepted editors can change the budget and up to 200 expenses. Accepted viewers
-can read them. The panel is online only and excluded from public links, printouts and offline
-downloads. Reopen it to refresh. If a save conflicts, reload and reapply the change.
+can read them. The full ledger stays online and private to these members. Reopen it to
+refresh. If a save conflicts, reload and reapply the change.
+
+To print a summary privately, select **Include budget and balances** in the online **Print view**.
+This choice applies only to that view. To include a summary on a public itinerary, the owner
+can select **Share trip → Include budget and balances** after creating a link. Both options
+start off. Anyone with an enabled link can view and print the budget, spending by category,
+traveler names, balances and suggested repayments, including future changes on reload.
+Traveler names may be account usernames. Expense descriptions, individual splits and
+repayment history remain private. Offline downloads exclude the summary. Disabling the
+option hides the summary on future loads. Previously printed or downloaded PDFs cannot
+be recalled.
 
 ### Trip API
 
@@ -312,7 +322,7 @@ after accepting. Edits check the current trip revision so collaborators do not s
 one another. Public share links remain strictly owner-managed and read-only.
 
 Open a trip and choose **Share trip** to create a read-only link. Anyone with the link can view
-the title, dates, and current itinerary without an account. Personal stop notes and trip
+the title, dates, and current itinerary without an account. Personal stop notes, budget summaries and trip
 checklist items stay private by default unless the owner explicitly chooses to include them in the
 share settings. The shared page links to destination guides and includes a print button. **Turn off
 sharing** blocks future loads of that link and resets those opt-in visibility settings. Re-enabling
@@ -328,14 +338,14 @@ including personal notes and checklist items.
 | `POST /api/trips/{id}/collaborators` | Owner-only invite for an existing account (`viewer` or `editor`) |
 | `PATCH /api/trips/{id}/collaborators/{username}` | Owner-only collaborator role update |
 | `DELETE /api/trips/{id}/collaborators/{username}` | Owner-only immediate access revocation |
-| `GET /api/trips/{id}/share` | Read the owner’s current share token (or null) and note/checklist share flags |
-| `PUT /api/trips/{id}/share` | Enable sharing or update note/checklist visibility options |
-| `DELETE /api/trips/{id}/share` | Revoke the current share link and reset note/checklist visibility |
+| `GET /api/trips/{id}/share` | Read the owner’s current share token (or null) and note, checklist and budget share flags |
+| `PUT /api/trips/{id}/share` | Enable sharing or update note, checklist and budget visibility options |
+| `DELETE /api/trips/{id}/share` | Revoke the current share link and reset all optional visibility settings |
 | `POST /api/shared-trips/resolve` | Read the public itinerary for an active token |
 
 Share and collaborator settings require the owner’s session. Mutations require `X-TripPilot-Auth: 1`. The
 public resolver returns the title, day and stop counts, optional start date, ordered catalog stops
-(including planned times, and notes only when shared), and checklist items only when shared. Share
+(including planned times, and notes only when shared), and any enabled checklist or budget summary. Share
 links keep the token in the URL fragment and the browser sends it to the resolver in the request
 body. Responses use `Cache-Control: no-store`.
 

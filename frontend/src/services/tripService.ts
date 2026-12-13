@@ -10,7 +10,7 @@ import type {
   TripDraftRequest,
   TripDraftResponse,
   TripInvitation,
-  TripItinerary,
+  SharedItinerary,
   TripShare,
   TripShareUpdate,
   TripSummary,
@@ -115,7 +115,7 @@ export function revokeTripCollaborator(id: string, username: string, signal: Abo
 }
 
 export function resolveTripShare(token: string, signal: AbortSignal) {
-  return apiRequest<TripItinerary>('/shared-trips/resolve', {
+  return apiRequest<SharedItinerary>('/shared-trips/resolve', {
     method: 'POST', body: { token }, credentials: 'omit', cache: 'no-store', signal,
   })
 }

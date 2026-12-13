@@ -25,7 +25,7 @@ export function TripExpenses(props: Props) {
         <h2 className="text-2xl">Budget &amp; expenses</h2>
         <ChevronDown className="ml-auto group-open:rotate-180" size={18} aria-hidden />
       </summary>
-      <p className="text-sm text-muted">Visible to the owner and accepted collaborators only. Online only.</p>
+      <p className="text-sm text-muted">Online only. The owner can share a summary with traveler names and balances.</p>
       {opened && <ExpenseLedger {...props} />}
     </details>
   )

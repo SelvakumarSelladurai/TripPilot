@@ -1,10 +1,11 @@
 import { WifiOff } from 'lucide-react'
+import { useState } from 'react'
 import { Link, useLoaderData, useLocation, useParams, useRevalidator } from 'react-router'
 
 import { ItineraryView } from '@/features/trips/ItineraryView'
 import { hasDaySchedule } from '@/features/trips/calculateSchedule'
 import { TripFailure } from '@/features/trips/TripFeedback'
-import { useGetTripQuery, useGetTripRouteQuery } from '@/features/trips/tripsApi'
+import { tripsApi, useGetTripQuery, useGetTripRouteQuery } from '@/features/trips/tripsApi'
 import { useDisconnected, useOfflineSnapshot } from '@/features/trips/useOfflineSnapshot'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import type { Account } from '@/types/auth'
@@ -28,6 +29,12 @@ export function TripPrintPage() {
   const scheduleLegs = route.currentData?.revision === trip?.revision && !route.isError
     ? route.currentData?.legs : undefined
   const activeTrip = networkUnavailable ? snapshot?.trip : isError ? undefined : trip
+  const [printBudgetFor, setPrintBudgetFor] = useState<string>()
+  const budgetKey = JSON.stringify([username, id])
+  const includeBudget = printBudgetFor === budgetKey && !networkUnavailable && !!trip && !isError
+  const expenses = tripsApi.useGetExpensesQuery({ username, id }, {
+    skip: !includeBudget, refetchOnMountOrArgChange: true,
+  })
   usePageTitle(activeTrip ? `Print ${activeTrip.title}` : 'Print trip')
 
   function retryConnection() {
@@ -37,7 +44,20 @@ export function TripPrintPage() {
 
   if (trip && !networkUnavailable && !isError) {
     return <ItineraryView trip={trip} backTo={`/trips/${trip.id}${search}`}
-      scheduleLegs={scheduleLegs ?? []} loadingSchedule={route.isFetching && !scheduleLegs} />
+      budget={includeBudget && !expenses.isError && !expenses.isFetching ? expenses.currentData : undefined}
+      printOptions={<>
+        <label className="flex items-center gap-2 text-sm font-semibold">
+          <input type="checkbox" className="checkbox checkbox-sm checkbox-primary"
+            checked={includeBudget} onChange={event => setPrintBudgetFor(event.target.checked ? budgetKey : undefined)} />
+          Include budget and balances
+        </label>
+        {includeBudget && expenses.isFetching && <span role="status">Loading budget…</span>}
+        {includeBudget && expenses.isError && <span role="alert">Budget unavailable.{' '}
+          <button className={btnNav} onClick={() => void expenses.refetch()}>Retry</button>
+        </span>}
+      </>}
+      scheduleLegs={scheduleLegs ?? []} loadingSchedule={route.isFetching && !scheduleLegs}
+      printDisabled={includeBudget && (expenses.isError || expenses.isFetching || !expenses.currentData)} />
   }
 
   if (networkUnavailable) {
