@@ -1,5 +1,6 @@
 import { apiRequest } from '@/services/apiClient'
 import { authHeaders } from '@/services/authService'
+import type { ExpensePlan, ExpenseSummary } from '@/types/expenses'
 import type { JourneyRoute, TransportSettings } from '@/types/transport'
 import type {
   CollaboratorRole,
@@ -116,5 +117,15 @@ export function revokeTripCollaborator(id: string, username: string, signal: Abo
 export function resolveTripShare(token: string, signal: AbortSignal) {
   return apiRequest<TripItinerary>('/shared-trips/resolve', {
     method: 'POST', body: { token }, credentials: 'omit', cache: 'no-store', signal,
+  })
+}
+
+export function fetchExpenses(id: string, signal: AbortSignal) {
+  return apiRequest<ExpenseSummary>(`${tripPath(id)}/expenses`, { signal })
+}
+
+export function saveExpenses(id: string, body: ExpensePlan, signal: AbortSignal) {
+  return apiRequest<ExpenseSummary>(`${tripPath(id)}/expenses`, {
+    method: 'PUT', headers: authHeaders, body, signal,
   })
 }

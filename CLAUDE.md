@@ -10,9 +10,10 @@ and `backend/` (FastAPI), run together by `compose.yaml` (db → backend → fro
 destination discovery site, catalog-backed Travel Buddy with optional Gemini synthesis,
 username accounts with PostgreSQL-backed sessions, private bookmarks, and trip itineraries with
 optional Gemini drafting and sharing.
-**Phases 12–20** add saved Buddy conversations, dates and checklists, road routes,
+**Phases 12–21** add saved Buddy conversations, dates and checklists, road routes,
 collaboration, read-only offline copies for owners and accepted collaborators, and
-in-trip nationwide destination search with quick add, mode-aware travel estimates, and day schedules.
+in-trip nationwide destination search with quick add, mode-aware travel estimates, day schedules,
+and shared expense tracking.
 
 ## Commands
 
@@ -66,6 +67,10 @@ running it.
   regions and bookmark mutations require the same request header as account mutations.
 - Trip routes are account-scoped. Replace ordered stops and update the trip revision in the
   same transaction. Reject stale revisions before making any changes.
+- Keep trip expenses online and separate from itinerary, offline, print, and public responses.
+  Owners and accepted editors write under the trip lock using the independent expense revision.
+  Accepted viewers can read. Calculate balances in integer paise, allocating remainders in
+  participant order. Never add route estimates to recorded expenses.
 - Trip schedules use the existing trip revision. Day start times align with itinerary days,
   and visit durations travel with individual stops when moved. Only private trip responses
   include the new schedule inputs. Use recorded route or manual travel durations to derive

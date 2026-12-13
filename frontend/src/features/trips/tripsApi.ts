@@ -7,6 +7,8 @@ import {
   deleteTrip,
   disableTripShare,
   enableTripShare,
+  fetchExpenses,
+  saveExpenses,
   fetchTrip,
   fetchTripCollaborators,
   fetchTripInvitations,
@@ -20,6 +22,7 @@ import {
   updateTripCollaboratorRole,
   updateTripTransport,
 } from '@/services/tripService'
+import type { ExpensePlan, ExpenseSummary } from '@/types/expenses'
 import type { JourneyRoute, TransportSettings } from '@/types/transport'
 import type {
   CollaboratorRole,
@@ -69,6 +72,12 @@ export const tripsApi = createApi({
   keepUnusedDataFor: 0,
   tagTypes: ['Trip', 'TripList', 'TripRoute', 'TripInvitations', 'TripShare', 'TripCollaborators'],
   endpoints: (build) => ({
+    getExpenses: build.query<ExpenseSummary, TripKey>({
+      queryFn: ({ id }, { signal }) => request(() => fetchExpenses(id, signal)),
+    }),
+    saveExpenses: build.mutation<ExpenseSummary, TripKey & { plan: ExpensePlan }>({
+      queryFn: ({ id, plan }, { signal }) => request(() => saveExpenses(id, plan, signal)),
+    }),
     getTrips: build.query<TripSummary[], string>({
       queryFn: (username, { signal }) => request(async () => {
         const trips = await fetchTrips(signal)

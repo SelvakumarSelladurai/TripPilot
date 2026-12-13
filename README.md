@@ -213,9 +213,30 @@ Reordering or moving stops recalculates the schedule. Deleting a day shifts the 
 start times with them. The private print view and fresh offline downloads include the
 schedule. Public links omit day start times and visit durations.
 
+### Track a group budget
+
+Open **Budget & expenses** below the trip route. Set an optional INR budget, then add
+actual expenses with a category, payer and comma-separated list of people sharing the cost.
+Include the payer in that list if they owe a share. Use consistent names across expenses.
+Names ignore case and are independent of TripPilot accounts. For two people with the same
+name, use distinct labels. Each expense splits equally, assigning leftover paise in list order.
+
+The panel shows spending by category, money left or over budget, and each person's net
+balance. For example, if Mira pays ₹101 for herself and Dev, Mira gets back ₹50.50 and Dev
+owes ₹50.50. TripPilot does not transfer money. Route estimates appear separately and
+never count as spending. Clear the budget by saving an empty amount.
+
+Owners and accepted editors can change the budget and up to 200 expenses. Accepted viewers
+can read them. The panel is online only and excluded from public links, printouts and offline
+downloads. Reopen it to refresh. If a save conflicts, reload and reapply the change.
+
+### Trip API
+
 | Endpoint | Behavior |
 | --- | --- |
 | `GET /api/trips` | List the signed-in account’s trips |
+| `GET /api/trips/{id}/expenses` | Read the private budget, expenses, totals, balances and expense revision in a single response |
+| `PUT /api/trips/{id}/expenses` | Replace the budget and ordered expenses using integer paise and the current expense revision. Stale writes return 409 |
 | `POST /api/trips` | Create a trip with a title, day count, and optional start date, stops, or checklist |
 | `GET /api/trips/{id}` | Read the ordered itinerary, dates, stop details, checklist, and current revision |
 | `GET /api/trips/{id}/route` | Read road route geometry, distance, and duration estimates (optional `day`) |
@@ -520,3 +541,4 @@ trippilot/
 - **Phase 18** — in-trip destination search and quick add ✅
 - **Phase 19** — transport selection, distance, travel time, and trip cost estimates ✅
 - **Phase 20** — day schedules, visit durations, and travel-time conflict warnings ✅
+- **Phase 21** — trip budgets, categorized expenses and equal splits ✅
