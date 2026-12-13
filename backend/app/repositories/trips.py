@@ -9,6 +9,7 @@ from psycopg import Connection, sql
 from psycopg.rows import DictRow, dict_row
 
 from app.db.database import Database
+from app.repositories.expenses import read_ledger
 from app.schemas.transport import TransportUpdate
 from app.schemas.trips import TripChecklistItem, TripStopInput
 
@@ -165,9 +166,10 @@ def _read_itinerary(
     joins: sql.SQL,
     where: sql.SQL,
     parameters: tuple[UUID | int | str, ...],
+    public: bool = False,
 ) -> DictRow | None:
     with db.connection() as conn, conn.cursor(row_factory=dict_row) as cursor:
-        return cursor.execute(
+        row = cursor.execute(
             sql.SQL("""
             SELECT t.id, t.title, t.day_count, t.revision, t.start_date,
                    t.share_notes, t.share_checklist{},
@@ -200,9 +202,13 @@ def _read_itinerary(
             FROM trips AS t
             {}
             WHERE {}
-            """).format(select_extra, joins, where),
+            {}
+            """).format(select_extra, joins, where, sql.SQL("FOR SHARE OF t" if public else "")),
             parameters,
         ).fetchone()
+        if public and row and row["share_budget"]:
+            row["ledger"] = read_ledger(conn, row["id"])
+        return row
 
 
 def get_trip(
@@ -250,7 +256,8 @@ def get_shared_trip(db: Database, token: str) -> DictRow | None:
     db.prepare_catalog()
     return _read_itinerary(
         db,
-        select_extra=sql.SQL(""),
+        public=True,
+        select_extra=sql.SQL(", t.share_budget"),
         joins=sql.SQL(""),
         where=sql.SQL("t.share_token = %s"),
         parameters=(token,),
@@ -280,11 +287,11 @@ def _check_owner_access(
 
 def get_trip_share(
     db: Database, account_id: int, trip_id: UUID
-) -> tuple[ShareAccessResult, tuple[str | None, bool, bool] | None]:
+) -> tuple[ShareAccessResult, tuple[str | None, bool, bool, bool] | None]:
     with db.connection() as conn:
         row = conn.execute(
             """
-            SELECT account_id, share_token, share_notes, share_checklist
+            SELECT account_id, share_token, share_notes, share_checklist, share_budget
             FROM trips
             WHERE id = %s
             """,
@@ -292,9 +299,9 @@ def get_trip_share(
         ).fetchone()
         if row is None:
             return ("missing", None)
-        owner_id, share_token, share_notes, share_checklist = row
+        owner_id, share_token, share_notes, share_checklist, share_budget = row
         if owner_id == account_id:
-            return ("ok", (share_token, share_notes, share_checklist))
+            return ("ok", (share_token, share_notes, share_checklist, share_budget))
         collab = conn.execute(
             """
             SELECT 1 FROM trip_collaborators
@@ -313,7 +320,8 @@ def enable_trip_share(
     *,
     share_notes: bool | None = None,
     share_checklist: bool | None = None,
-) -> tuple[ShareAccessResult, tuple[str, bool, bool] | None]:
+    share_budget: bool | None = None,
+) -> tuple[ShareAccessResult, tuple[str, bool, bool, bool] | None]:
     with db.connection() as conn:
         status = _check_owner_access(conn, trip_id, account_id)
         if status != "ok":
@@ -323,13 +331,14 @@ def enable_trip_share(
             UPDATE trips
             SET share_token = COALESCE(share_token, %s),
                 share_notes = COALESCE(%s, share_notes),
-                share_checklist = COALESCE(%s, share_checklist)
+                share_checklist = COALESCE(%s, share_checklist),
+                share_budget = COALESCE(%s, share_budget)
             WHERE id = %s AND account_id = %s
-            RETURNING share_token, share_notes, share_checklist
+            RETURNING share_token, share_notes, share_checklist, share_budget
             """,
-            (token, share_notes, share_checklist, trip_id, account_id),
+            (token, share_notes, share_checklist, share_budget, trip_id, account_id),
         ).fetchone()
-        return ("missing", None) if row is None else ("ok", (row[0], row[1], row[2]))
+        return ("missing", None) if row is None else ("ok", (row[0], row[1], row[2], row[3]))
 
 
 def disable_trip_share(db: Database, account_id: int, trip_id: UUID) -> ShareAccessResult:
@@ -340,7 +349,8 @@ def disable_trip_share(db: Database, account_id: int, trip_id: UUID) -> ShareAcc
         conn.execute(
             """
             UPDATE trips
-            SET share_token = NULL, share_notes = false, share_checklist = false
+            SET share_token = NULL, share_notes = false,
+                share_checklist = false, share_budget = false
             WHERE id = %s AND account_id = %s
             """,
             (trip_id, account_id),

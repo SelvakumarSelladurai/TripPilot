@@ -10,12 +10,13 @@ from app.schemas.trips import (
     CollaboratorInvite,
     CollaboratorRoleUpdate,
     ScheduledTripStop,
+    SharedBudget,
+    SharedItinerary,
     TripChecklistItem,
     TripCollaborator,
     TripCreate,
     TripDetail,
     TripInvitation,
-    TripItinerary,
     TripShare,
     TripShareUpdate,
     TripStop,
@@ -23,6 +24,7 @@ from app.schemas.trips import (
     TripSummary,
     TripUpdate,
 )
+from app.services.expenses import summarize
 
 
 def list_trips(db: Database, account_id: int) -> list[TripSummary]:
@@ -118,16 +120,20 @@ def update_transport(db: Database, account_id: int, trip_id: UUID, update: Trans
     return trips.replace_transport(db, account_id, trip_id, update)
 
 
-def get_shared_trip(db: Database, token: str) -> TripItinerary | None:
+def get_shared_trip(db: Database, token: str) -> SharedItinerary | None:
     row = trips.get_shared_trip(db, token)
     if row is None:
         return None
-    return TripItinerary.model_validate(
-        _itinerary_fields(
+    budget = None
+    if "ledger" in row:
+        budget = SharedBudget.model_validate(summarize(row["ledger"]), from_attributes=True)
+    return SharedItinerary(
+        budget=budget,
+        **_itinerary_fields(
             row,
             include_notes=bool(row["share_notes"]),
             include_checklist=bool(row["share_checklist"]),
-        )
+        ),
     )
 
 
@@ -137,7 +143,10 @@ def get_trip_share(
     status, row = trips.get_trip_share(db, account_id, trip_id)
     if status != "ok" or row is None:
         return (status, None)
-    return (status, TripShare(token=row[0], share_notes=row[1], share_checklist=row[2]))
+    return (
+        status,
+        TripShare(token=row[0], share_notes=row[1], share_checklist=row[2], share_budget=row[3]),
+    )
 
 
 def enable_trip_share(
@@ -153,10 +162,14 @@ def enable_trip_share(
         token_urlsafe(32),
         share_notes=None if options is None else options.share_notes,
         share_checklist=None if options is None else options.share_checklist,
+        share_budget=None if options is None else options.share_budget,
     )
     if status != "ok" or row is None:
         return (status, None)
-    return (status, TripShare(token=row[0], share_notes=row[1], share_checklist=row[2]))
+    return (
+        status,
+        TripShare(token=row[0], share_notes=row[1], share_checklist=row[2], share_budget=row[3]),
+    )
 
 
 def disable_trip_share(db: Database, account_id: int, trip_id: UUID) -> trips.ShareAccessResult:

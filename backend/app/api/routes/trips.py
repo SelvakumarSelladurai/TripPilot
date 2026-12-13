@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from app.api.account_access import AccountRoute, CurrentAccountDep, require_auth_header
 from app.api.deps import DatabaseDep, SettingsDep
 from app.repositories.expenses import ReadOnlyTrip, StaleExpenses
-from app.schemas.expenses import ExpensePlan, ExpenseSummary
+from app.schemas.expenses import ExpensePlan, ExpenseSummary, RepaymentChange
 from app.schemas.transport import JourneyRoute, TransportSettings, TransportUpdate
 from app.schemas.trip_drafts import TripDraft, TripDraftNeedsInput, TripDraftRequest
 from app.schemas.trip_routes import TripRoadRoute
@@ -324,7 +324,9 @@ def revoke_collaborator(
             raise HTTPException(404, "Collaborator not found")
 
 
-@router.get("/{trip_id}/expenses", summary="View the trip budget and equal splits in paise")
+@router.get(
+    "/{trip_id}/expenses", summary="View the budget, splits and repayment suggestions in paise"
+)
 def get_expenses(trip_id: UUID, db: DatabaseDep, account: CurrentAccountDep) -> ExpenseSummary:
     result = expenses.get_summary(db, account.id, trip_id)
     if result is None:
@@ -334,14 +336,16 @@ def get_expenses(trip_id: UUID, db: DatabaseDep, account: CurrentAccountDep) -> 
 
 @router.put(
     "/{trip_id}/expenses",
-    summary="Replace the budget and expenses using the current expense revision",
+    summary="Update expenses or record or undo a repayment at the current revision",
     dependencies=[Depends(require_auth_header)],
 )
 def update_expenses(
-    trip_id: UUID, plan: ExpensePlan, db: DatabaseDep, account: CurrentAccountDep
+    trip_id: UUID, plan: ExpensePlan | RepaymentChange, db: DatabaseDep, account: CurrentAccountDep
 ) -> ExpenseSummary:
     try:
         result = expenses.update_summary(db, account.id, trip_id, plan)
+    except expenses.InvalidRepayment:
+        raise HTTPException(422, "Invalid repayment for current balances") from None
     except ReadOnlyTrip:
         raise HTTPException(403, "Trip is read-only") from None
     except StaleExpenses:

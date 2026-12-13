@@ -135,3 +135,58 @@ test('keeps personal stop notes and checklists private unless owner opts in to s
   }
 })
 
+
+test('keeps the printable budget private until the owner shares a read-only summary', async ({ page, browser }) => {
+  const credentials = { username: `print_${randomUUID().slice(0, 8)}`, password: 'playwright test-only passphrase' }
+  const headers = { 'X-TripPilot-Auth': '1' }
+  for (const [endpoint, status] of [['register', 201], ['login', 200]] as const) {
+    expect(await accountRequest(async () => (await page.request.post('/api/auth/' + endpoint, {
+      data: credentials, headers,
+    })).status())).toBe(status)
+  }
+  const trip = await page.request.post('/api/trips', {
+    data: { title: 'Weekend', day_count: 1, days: [['kanyakumari']] }, headers,
+  })
+  const { id } = await trip.json()
+  const expense = { label: 'Private receipt', category: 'Food', payer: 'Mira', participants: ['Dev', 'Mira'], amount_paise: 20000 }
+  const saved = await page.request.put(`/api/trips/${id}/expenses`, {
+    data: { revision: 1, budget_paise: 30000, expenses: [expense] }, headers,
+  })
+  expect(saved.ok()).toBe(true)
+  await page.goto(`/trips/${id}/print`)
+  const title = 'Budget & balances'
+  const option = 'Include budget and balances'
+  await page.getByLabel(option).check()
+  await expect(page.getByRole('region', { name: title })).toContainText('₹300.00')
+  await page.getByLabel(option).uncheck()
+  await expect(page.getByRole('region', { name: title })).toHaveCount(0)
+  await page.getByText('Back to trip').click()
+  await page.getByRole('button', { name: 'Create share link' }).click()
+  const link = page.getByRole('textbox', { name: 'Share link' })
+  await expect(link).toHaveValue(/shared-trip#/)
+  const guest = await browser.newPage({ viewport: { width: 375, height: 812 } })
+  try {
+    await guest.goto(await link.inputValue())
+    await expect(guest.getByText('Kanyakumari')).toBeVisible()
+    const budget = guest.getByRole('region', { name: title })
+    await expect(budget).toHaveCount(0)
+    const toggle = page.getByLabel(option)
+    await toggle.check()
+    await expect(toggle).toBeEnabled()
+    await guest.reload()
+    await expect(budget).toContainText('Dev pays Mira ₹100.00')
+    await expect(budget).toContainText('Food ₹200.00')
+    await expect(guest.getByText('Private receipt')).toHaveCount(0)
+    await expect(budget.getByRole('button')).toHaveCount(0)
+    expect(await guest.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
+    await guest.emulateMedia({ media: 'print' })
+    await expect(budget).toBeVisible()
+    await toggle.uncheck()
+    await expect(toggle).toBeEnabled()
+    await guest.reload()
+    await expect(guest.getByText('Kanyakumari')).toBeVisible()
+    await expect(budget).toHaveCount(0)
+  } finally {
+    await guest.close()
+  }
+})

@@ -148,6 +148,8 @@ def test_concurrent_and_repeated_startups_keep_exact_catalog(
             ("0011_trip_transport_optional_fare.sql",),
             ("0012_trip_schedules.sql",),
             ("0013_trip_expenses.sql",),
+            ("0014_trip_splits.sql",),
+            ("0015_trip_budget_sharing.sql",),
         ]
 
 

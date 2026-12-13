@@ -20,6 +20,7 @@ import {
   tripSelect,
 } from '@/utils/ui'
 
+import { TripCalendar } from './TripCalendar'
 import { DaySchedule } from './DaySchedule'
 import { hasDaySchedule } from './calculateSchedule'
 import { formatDuration } from './journeyPresentation'
@@ -329,6 +330,7 @@ export function TripEditor({ trip, username, state, refreshing }: {
             <Link className={textLink} to={withDestinationState(`/trips/${trip.id}/print`, state)}>
               <Printer size={17} aria-hidden="true" /> Print view
             </Link>
+            <TripCalendar trip={trip} legs={scheduleLegs} pending={pending || route.isFetching} />
           </div>
         </div>
       </header>

@@ -1,3 +1,4 @@
+import type { ExpenseSummary } from './expenses'
 import type { FuelType, JourneyTotals, ScheduleLeg } from './transport'
 
 interface TripOverview {
@@ -38,6 +39,14 @@ export interface TripChecklistItem {
   completed: boolean
 }
 
+export type ItineraryBudget = Pick<ExpenseSummary, 'spent_paise' | 'category_paise' | 'balances_paise' | 'suggestions'> & {
+  budget_paise?: number | null
+}
+
+export interface SharedItinerary extends TripItinerary {
+  budget?: ItineraryBudget
+}
+
 export interface TripItinerary extends TripOverview {
   days: TripStop[][]
   checklist?: TripChecklistItem[] | null
@@ -61,11 +70,13 @@ export interface TripShare {
   token: string | null
   share_notes: boolean
   share_checklist: boolean
+  share_budget: boolean
 }
 
 export interface TripShareUpdate {
   share_notes?: boolean
   share_checklist?: boolean
+  share_budget?: boolean
 }
 
 export interface TripCreate {

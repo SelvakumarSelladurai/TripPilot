@@ -10,10 +10,10 @@ and `backend/` (FastAPI), run together by `compose.yaml` (db → backend → fro
 destination discovery site, catalog-backed Travel Buddy with optional Gemini synthesis,
 username accounts with PostgreSQL-backed sessions, private bookmarks, and trip itineraries with
 optional Gemini drafting and sharing.
-**Phases 12–21** add saved Buddy conversations, dates and checklists, road routes,
+**Phases 12–23** add saved Buddy conversations, dates and checklists, road routes,
 collaboration, read-only offline copies for owners and accepted collaborators, and
 in-trip nationwide destination search with quick add, mode-aware travel estimates, day schedules,
-and shared expense tracking.
+shared expense tracking, custom splits, repayment history and calendar export.
 
 ## Commands
 
@@ -67,14 +67,22 @@ running it.
   regions and bookmark mutations require the same request header as account mutations.
 - Trip routes are account-scoped. Replace ordered stops and update the trip revision in the
   same transaction. Reject stale revisions before making any changes.
-- Keep trip expenses online and separate from itinerary, offline, print, and public responses.
+- Keep the full expense ledger private and online. Private print can optionally show a summary.
+  Public links may include only the SharedBudget fields when the owner enables share_budget.
+  Default to false, reset on revocation and never add financial data to offline downloads.
   Owners and accepted editors write under the trip lock using the independent expense revision.
-  Accepted viewers can read. Calculate balances in integer paise, allocating remainders in
-  participant order. Never add route estimates to recorded expenses.
+  Accepted viewers can read. Store exact shares in paise and percentage shares in basis points
+  in participant order. Allocate extra paise in participant order for equal splits and by largest
+  remainder for percentages. Never add route estimates or repayments to recorded expenses.
+  Validate repayments against locked balances. Preserve payment history on expense replacement.
 - Trip schedules use the existing trip revision. Day start times align with itinerary days,
   and visit durations travel with individual stops when moved. Only private trip responses
   include the new schedule inputs. Use recorded route or manual travel durations to derive
   arrival times. Keep unknown times visible when required inputs are missing.
+- Generate calendar files locally from private trips and saved copies. Reuse buildDaySchedule
+  with matching route data, interpret timed visits in India Standard Time and export untimed
+  stops as all-day entries. Keep notes, finances, account data and share links out of exports.
+  Preserve UTF-8 characters when folding iCalendar lines at 75 octets.
 - Transport settings use the same revision and write lock as itinerary edits. A leg override
   is scoped to the two ordered destination slugs and their itinerary days. Prune overrides when
   the pair ceases to be consecutive. Assign cross-day legs to their arrival day and keep
@@ -104,8 +112,8 @@ running it.
   in `src/pages/`, shells in `src/layouts/`.
 - Destination queries use Redux Toolkit Query with `destinationService.ts` and the shared API
   client. Keep search and collection selections in the URL. Use API data for destination content.
-- Keep photo author, source and license details in `src/assets/photos/credits.json`. The About
-  page renders this manifest.
+- Keep photo author, source and license details in `src/assets/photos/credits.json`. Home and
+  destination guides link to the photographer and license beside the image.
 - Styling: Tailwind CSS v4 (CSS-first config in `src/index.css`, brand colours `brand-*`,
   `saffron-*`). Import with the `@/` alias.
 - TypeScript is pinned to ~6.0 because typescript-eslint doesn't support TS 7 yet.

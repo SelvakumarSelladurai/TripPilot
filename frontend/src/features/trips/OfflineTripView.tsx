@@ -11,6 +11,7 @@ import {
 } from '@/utils/tripDates'
 import { btnNav, catalogHeader, catalogResults, pageContainer, textLink, tripNotice, tripPanel } from '@/utils/ui'
 
+import { TripCalendar } from './TripCalendar'
 import { DaySchedule } from './DaySchedule'
 import { hasDaySchedule } from './calculateSchedule'
 import { JourneySummary } from './JourneySummary'
@@ -58,6 +59,7 @@ export function OfflineTripView({
             <Link className={btnNav} to={withDestinationState(`/trips/${trip.id}/print`, state)}>
               <Printer size={16} aria-hidden="true" /> Print view
             </Link>
+            <TripCalendar trip={trip} legs={snapshot.journey?.scheduleLegs} offline />
             <button className={btnNav} type="button" onClick={onRetry}>
               <RefreshCw size={16} aria-hidden="true" /> Try reconnecting
             </button>

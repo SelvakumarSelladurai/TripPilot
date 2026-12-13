@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 
 import { BrandLogo } from '@/components/BrandLogo'
 import type { ScheduleLeg } from '@/types/transport'
-import type { OfflineTripSnapshot, TripDetail, TripItinerary } from '@/types/trips'
+import type { ItineraryBudget, OfflineTripSnapshot, TripDetail, TripItinerary } from '@/types/trips'
 import {
   formatDateRange,
   formatDayDate,
@@ -14,22 +14,29 @@ import { btnNav, cardHover, pageContainer, textLink, tripNotice } from '@/utils/
 
 import { DaySchedule } from './DaySchedule'
 import { hasDaySchedule } from './calculateSchedule'
+import { ItineraryExpenses } from './ItineraryExpenses'
 import { JourneySummary } from './JourneySummary'
 
 export function ItineraryView({
   trip,
   backTo,
+  budget,
   offlineRefreshedAt,
   journey,
   scheduleLegs,
   loadingSchedule = false,
+  printOptions,
+  printDisabled,
 }: {
   trip: TripItinerary & Pick<TripDetail, 'day_start_times'>
   backTo?: string
+  budget?: ItineraryBudget
   offlineRefreshedAt?: string
   journey?: OfflineTripSnapshot['journey']
   scheduleLegs?: readonly ScheduleLeg[]
   loadingSchedule?: boolean
+  printOptions?: React.ReactNode
+  printDisabled?: boolean
 }) {
   const dateRange = formatDateRange(trip.start_date, trip.day_count)
 
@@ -43,7 +50,8 @@ export function ItineraryView({
           ) : (
             <Link className={textLink} to="/destinations">Browse destination guides</Link>
           )}
-          <button className={btnNav} type="button" disabled={loadingSchedule} onClick={() => window.print()}>
+          {printOptions}
+          <button className={btnNav} type="button" disabled={loadingSchedule || printDisabled} onClick={() => window.print()}>
             <Printer size={17} aria-hidden="true" /> Print itinerary
           </button>
         </div>
@@ -114,6 +122,7 @@ export function ItineraryView({
             </section>
           )
         })}
+        {budget && <ItineraryExpenses data={budget} />}
         {trip.checklist && trip.checklist.length > 0 && (
           <section
             className="card block rounded-panel border border-rule bg-paper p-[clamp(0.9rem,3vw,1.35rem)] print:mb-[0.65rem] print:break-inside-avoid print:rounded-none print:border-0 print:border-b print:border-[#aaa] print:bg-transparent print:px-0 print:pt-[0.3rem] print:pb-2 print:shadow-none"

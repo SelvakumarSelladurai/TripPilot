@@ -3,13 +3,14 @@ import type { CSSProperties } from 'react'
 import { Link } from 'react-router'
 
 import { DestinationCard } from '@/features/destinations/DestinationCard'
+import { PhotoSource } from '@/features/destinations/PhotoSource'
 import { DestinationPhoto } from '@/features/destinations/DestinationPhoto'
 import { DestinationSearch } from '@/features/destinations/DestinationSearch'
 import { DestinationEmpty, DestinationFailure, DestinationSkeleton } from '@/features/destinations/DestinationStates'
 import { collections, featuredSlugs, travelPrompts } from '@/features/destinations/collections'
 import { useGetDestinationsQuery } from '@/features/destinations/destinationsApi'
 import { regionHeroes } from '@/features/destinations/regionHeroes'
-import { destinationSearchUrl, withDestinationState } from '@/features/destinations/search'
+import { destinationSearchUrl } from '@/features/destinations/search'
 import { useDestinationRegion } from '@/features/destinations/useDestinationRegion'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { cardGrid, cardHover, pageContainer, sectionHeading, sectionSpace, textLink } from '@/utils/ui'
@@ -66,13 +67,10 @@ export function HomePage() {
         </div>
         {hero && (
           <div className={`${pageContainer} absolute right-0 bottom-[1.15rem] left-0 flex`}>
-            <Link
-              className="inline-flex items-center gap-[0.35rem] rounded-[0.32rem] bg-[rgb(16_32_22/82%)] px-[0.7rem] py-[0.32rem] text-[0.83rem] text-paper transition-colors duration-200 hover:bg-[rgb(16_32_22/94%)] hover:underline"
-              to={withDestinationState(`/about#photo-${hero.slug}`, state)}
-              aria-label={`Photo credit for ${hero.caption}`}
-            >
-              <MapPin size={15} aria-hidden="true" /> {hero.caption}
-            </Link>
+            <div className="flex max-w-full flex-wrap items-center gap-x-3 rounded-lg bg-brand-900/90 px-3 py-1.5 text-paper">
+              <span className="inline-flex items-center gap-1 text-sm"><MapPin size={15} aria-hidden />{hero.caption}</span>
+              <PhotoSource slug={hero.slug} />
+            </div>
           </div>
         )}
       </section>
