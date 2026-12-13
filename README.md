@@ -436,10 +436,10 @@ layout tokens. Fraunces, DM Sans and Noto Sans Tamil are served locally. Destina
 from the API and is cached with Redux Toolkit Query. Search and collection selections live in
 the URL, so results can be bookmarked or reloaded.
 
-Home uses a photograph from the selected state or union territory, with a caption that links
-to its credit. Home and destination guides serve resized WebP photographs from Wikimedia
-Commons. The About page shows each source, author and license, including for resized copies
-under share-alike terms.
+Home and destination guides display resized WebP photographs from Wikimedia Commons.
+Their captions link directly to the source and license with the photographer’s name.
+About TripPilot introduces the planning workflow with a sample weekend and answers
+questions about guides, Travel Buddy, sharing, expenses and offline access.
 [Photography credits manifest](frontend/src/assets/photos/credits.json)
 
 Destination guides show a location map using the OpenStreetMap embed. The map loads as it

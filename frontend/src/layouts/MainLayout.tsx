@@ -125,7 +125,6 @@ export function MainLayout() {
             <nav aria-label="Footer navigation" className="mt-[0.2rem] flex flex-wrap content-start gap-x-6 gap-y-[0.4rem] min-[711px]:mt-0">
               <Link className="inline-flex min-h-11 items-center text-[0.95rem] font-semibold text-brand-700 hover:underline hover:underline-offset-[0.25em]" to={locationFor('/destinations')}>Destinations</Link>
               <Link className="inline-flex min-h-11 items-center text-[0.95rem] font-semibold text-brand-700 hover:underline hover:underline-offset-[0.25em]" to={locationFor('/about')}>About</Link>
-              <Link className="inline-flex min-h-11 items-center text-[0.95rem] font-semibold text-brand-700 hover:underline hover:underline-offset-[0.25em]" to={locationFor('/about#photography')}>Photo credits</Link>
               <Link className="inline-flex min-h-11 items-center text-[0.95rem] font-semibold text-brand-700 hover:underline hover:underline-offset-[0.25em]" to={locationFor('/buddy')}>AI Travel Buddy</Link>
             </nav>
             <small className="col-span-full border-t border-rule pt-[0.9rem]">© {new Date().getFullYear()} TripPilot</small>

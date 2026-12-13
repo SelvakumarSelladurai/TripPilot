@@ -108,8 +108,8 @@ running it.
   in `src/pages/`, shells in `src/layouts/`.
 - Destination queries use Redux Toolkit Query with `destinationService.ts` and the shared API
   client. Keep search and collection selections in the URL. Use API data for destination content.
-- Keep photo author, source and license details in `src/assets/photos/credits.json`. The About
-  page renders this manifest.
+- Keep photo author, source and license details in `src/assets/photos/credits.json`. Home and
+  destination guides link to the photographer and license beside the image.
 - Styling: Tailwind CSS v4 (CSS-first config in `src/index.css`, brand colours `brand-*`,
   `saffron-*`). Import with the `@/` alias.
 - TypeScript is pinned to ~6.0 because typescript-eslint doesn't support TS 7 yet.

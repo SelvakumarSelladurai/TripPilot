@@ -21,5 +21,3 @@ export function getPhoto(slug: string) {
   const small = assets['/src/assets/photos/' + slug + '-small.webp']
   return credit && src && small ? { ...credit, src, small } : undefined
 }
-
-export const photographyCredits = Object.entries(credits)

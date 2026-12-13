@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 
 import { DestinationMap } from '@/features/destinations/DestinationMap'
+import { PhotoSource } from '@/features/destinations/PhotoSource'
 import { DestinationPhoto } from '@/features/destinations/DestinationPhoto'
 import { DestinationFailure, DestinationSkeleton } from '@/features/destinations/DestinationStates'
 import { useGetDestinationQuery } from '@/features/destinations/destinationsApi'
@@ -74,8 +75,8 @@ export function DestinationDetailPage() {
             <div className="h-[clamp(15rem,43vw,31rem)] overflow-hidden rounded-panel bg-brand-100">
               <DestinationPhoto slug={slug} variant="detail" imgClassName="transition-transform duration-700 ease-out hover:scale-[1.02]" />
             </div>
-            <figcaption className="flex justify-end text-[0.82rem]">
-              <Link to={`/about#photo-${slug}`} className={textLink}>Photo credit</Link>
+            <figcaption className="mt-2 flex justify-end text-muted">
+              <PhotoSource slug={slug} />
             </figcaption>
           </figure>
         )}
