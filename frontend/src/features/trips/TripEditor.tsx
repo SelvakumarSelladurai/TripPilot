@@ -24,6 +24,7 @@ import { DaySchedule } from './DaySchedule'
 import { hasDaySchedule } from './calculateSchedule'
 import { formatDuration } from './journeyPresentation'
 import { TripChecklist } from './TripChecklist'
+import { TripExpenses } from './TripExpenses'
 import { TripCollaborators } from './TripCollaborators'
 import { TripDestinationPicker, type TripDestinationPickerHandle } from './TripDestinationPicker'
 import { TripOfflineControl } from './TripOfflineControl'
@@ -590,6 +591,11 @@ export function TripEditor({ trip, username, state, refreshing }: {
               revision={trip.revision}
               canEdit={canEdit}
               pending={pending}
+            />
+            <TripExpenses
+              key={JSON.stringify([username, trip.id, trip.access_role])}
+              id={trip.id} username={username} canEdit={canEdit}
+              estimate={scheduleLegs ? route.currentData?.summary : undefined}
             />
             <TripChecklist
               items={trip.checklist}

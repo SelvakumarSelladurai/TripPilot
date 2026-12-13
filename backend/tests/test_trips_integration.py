@@ -828,3 +828,78 @@ def test_private_day_schedules_validate_and_survive_legacy_updates(
         assert client.delete(path, headers=HEADERS).status_code == 204
     finally:
         client.cookies.clear()
+
+
+def test_expense_access_revision_and_splits(
+    catalog_client: TestClient, catalog_settings: Settings
+) -> None:
+    owner = catalog_client
+    sign_in(owner, "budget_owner")
+    try:
+        trip_id = owner.post(
+            TRIPS, headers=HEADERS, json={"title": "Group trip", "day_count": 1}
+        ).json()["id"]
+        path = f"{TRIPS}/{trip_id}"
+        url = f"{path}/expenses"
+        initial = owner.get(url)
+        assert initial.headers["cache-control"] == "no-store"
+        assert initial.json()["budget_paise"] is None
+        item = dict(
+            label="Lunch",
+            category="Food",
+            payer="Mira",
+            participants=["mira", "Dev", "Sam"],
+            amount_paise=10001,
+        )
+        plan = dict(revision=1, budget_paise=9000, expenses=[item])
+        assert owner.put(url, json=plan).status_code == 403
+        for invalid in (
+            {"amount_paise": 0},
+            {"amount_paise": 1.1},
+            {"participants": []},
+            {"participants": ["Dev", " dev "]},
+            {"payer": " "},
+            {"category": "Bad"},
+        ):
+            assert (
+                owner.put(
+                    url, headers=HEADERS, json={**plan, "expenses": [{**item, **invalid}]}
+                ).status_code
+                == 422
+            )
+        result = owner.put(url, headers=HEADERS, json=plan)
+        assert result.status_code == 200
+        assert result.json()["balances_paise"] == {"Mira": 6667, "Dev": -3334, "Sam": -3333}
+        assert result.json()["category_paise"] == {"Food": 10001}
+        assert owner.get(url).json() == result.json()
+        assert owner.get(path).json()["revision"] == 1
+        assert "expenses" not in owner.get(path).json()
+        token = owner.put(f"{path}/share", headers=HEADERS).json()["token"]
+        public = owner.post("/api/shared-trips/resolve", json={"token": token})
+        assert public.status_code == 200
+        assert "Lunch" not in public.text
+        assert {"expenses", "budget_paise", "balances_paise"}.isdisjoint(public.json())
+        assert owner.put(url, headers=HEADERS, json=plan).status_code == 409
+        with TestClient(create_app(catalog_settings)) as member:
+            assert member.get(url).status_code == 401
+            sign_in(member, "budget_member")
+            invite = {"username": "budget_member", "role": "viewer"}
+            collabs = f"{path}/collaborators"
+            assert owner.post(collabs, headers=HEADERS, json=invite).status_code == 201
+            assert member.get(url).status_code == 404
+            assert (
+                member.post(f"{TRIPS}/invitations/{trip_id}/accept", headers=HEADERS).status_code
+                == 204
+            )
+            assert member.get(url).json() == result.json()
+            clear = dict(revision=2, budget_paise=None, expenses=[])
+            assert member.put(url, headers=HEADERS, json=clear).status_code == 403
+            target = f"{collabs}/budget_member"
+            assert owner.patch(target, headers=HEADERS, json={"role": "editor"}).status_code == 200
+            assert member.put(url, headers=HEADERS, json=clear).status_code == 200
+            assert owner.get(url).json()["spent_paise"] == 0
+            assert owner.delete(target, headers=HEADERS).status_code == 204
+            assert member.get(url).status_code == 404
+            assert member.put(url, headers=HEADERS, json=clear).status_code == 404
+    finally:
+        owner.cookies.clear()
