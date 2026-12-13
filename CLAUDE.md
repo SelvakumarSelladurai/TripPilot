@@ -10,10 +10,10 @@ and `backend/` (FastAPI), run together by `compose.yaml` (db → backend → fro
 destination discovery site, catalog-backed Travel Buddy with optional Gemini synthesis,
 username accounts with PostgreSQL-backed sessions, private bookmarks, and trip itineraries with
 optional Gemini drafting and sharing.
-**Phases 12–22** add saved Buddy conversations, dates and checklists, road routes,
+**Phases 12–23** add saved Buddy conversations, dates and checklists, road routes,
 collaboration, read-only offline copies for owners and accepted collaborators, and
 in-trip nationwide destination search with quick add, mode-aware travel estimates, day schedules,
-shared expense tracking, custom splits and repayment history.
+shared expense tracking, custom splits, repayment history and calendar export.
 
 ## Commands
 
@@ -79,6 +79,10 @@ running it.
   and visit durations travel with individual stops when moved. Only private trip responses
   include the new schedule inputs. Use recorded route or manual travel durations to derive
   arrival times. Keep unknown times visible when required inputs are missing.
+- Generate calendar files locally from private trips and saved copies. Reuse buildDaySchedule
+  with matching route data, interpret timed visits in India Standard Time and export untimed
+  stops as all-day entries. Keep notes, finances, account data and share links out of exports.
+  Preserve UTF-8 characters when folding iCalendar lines at 75 octets.
 - Transport settings use the same revision and write lock as itinerary edits. A leg override
   is scoped to the two ordered destination slugs and their itinerary days. Prune overrides when
   the pair ceases to be consecutive. Assign cross-day legs to their arrival day and keep

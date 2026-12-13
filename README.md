@@ -213,6 +213,28 @@ Reordering or moving stops recalculates the schedule. Deleting a day shifts the 
 start times with them. The private print view and fresh offline downloads include the
 schedule. Public links omit day start times and visit durations.
 
+### Export a trip to your calendar
+
+Set a **Start date** under **Trip settings** and add at least one stop. Choose **Export
+calendar** next to **Print view** to preview the events. Select travel between stops if
+you want it on the calendar, choose an optional reminder for timed events, then select
+**Download .ics**. Import the file into your preferred calendar.
+
+- Trip times use India Standard Time (UTC+05:30). A calendar set to another time zone
+  may display them in that zone. Visits can run past midnight.
+- Visits use the scheduled start and any known duration. A zero-minute visit marks a
+  departure. Stops without a start time become all-day entries that leave the day free.
+  Empty days are skipped. Travel requires both a departure and an arrival time.
+- Owners and accepted collaborators can export from a private trip or its saved offline
+  copy. Offline exports reflect the last download. Public links have no export control.
+- The browser creates the file locally. It contains the trip title, places, times and
+  event identifiers. It excludes notes, checklists, expenses, account details and share links.
+  Choose a private calendar when importing sensitive plans.
+
+This is a one-time export. Edits and revoked access do not change downloaded files or
+imported events. Check your calendar for duplicates before importing a revised itinerary.
+Reminder support depends on the calendar app.
+
 ### Track a group budget
 
 Open **Budget & expenses** below the trip route. Set an optional INR budget, then add
@@ -564,3 +586,4 @@ trippilot/
 - **Phase 20** — day schedules, visit durations, and travel-time conflict warnings ✅
 - **Phase 21** — trip budgets, categorized expenses and equal splits ✅
 - **Phase 22** — exact and percentage splits, repayment suggestions and history ✅
+- **Phase 23** — private calendar export with travel segments and optional reminders ✅
